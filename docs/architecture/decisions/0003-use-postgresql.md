@@ -1,6 +1,6 @@
 ---
 title: Use PostgreSQL
-status: accepted
+status: foo
 date: 2026-11-20
 tags: []
 deciders: []
