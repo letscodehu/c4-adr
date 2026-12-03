@@ -2,6 +2,10 @@ workspace "Webshop" "C4 model of an imaginary webshop, evolved through Architect
 
     !identifiers hierarchical
 
+    # Home page of the Structurizr site, with a link to the ADR site (issue #41).
+    # Kept outside decisions/, which adrmap reads as ADRs.
+    !docs home
+
     model {
         customer = person "Customer" "A person who browses the catalogue and places orders."
 

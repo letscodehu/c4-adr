@@ -204,6 +204,13 @@ One `pages` workflow run publishes two static sites to GitHub Pages:
 | The C4 views (diagrams) | **<https://letscodehu.github.io/c4-adr/>** | [Structurizr site generatr](https://github.com/avisi-cloud/structurizr-site-generatr) from `workspace.dsl` |
 | The ADRs (decisions) | **<https://letscodehu.github.io/c4-adr/adr/>** | [adrmap](https://github.com/adrmap/adrmap) from `docs/architecture/decisions/` |
 
+The home page of the C4 views site is a short introduction (written in
+`docs/architecture/home/`, included with `!docs` in `workspace.dsl`) with an
+**Architecture decisions →** link to the ADR site, a list of the views and links to this
+repository. The Structurizr site generatr cannot add a custom menu item, so the home page
+is the way from the diagrams to the decisions. adrmap has no setting for a link back, so
+the ADR site does not link to the diagrams.
+
 The ADR site, *Webshop architecture decisions*, shows every ADR on a timeline (newest
 first) with its status. The search box on top of the timeline searches the titles and the
 full text, forgives typos and matches word prefixes (try "RabbitMQ"); **Filters** narrows
@@ -220,6 +227,8 @@ of the Structurizr site redirects to the ADR site.
 docs/
   architecture/
     workspace.dsl            # Structurizr DSL workspace (C4 model + views)
+    home/                    # home page of the C4 views site (!docs), links to the ADR site
+      01-overview.md
     decisions/               # ADRs in MADR format with a YAML front matter, published with adrmap
       0001-record-architecture-decisions.md
 adrmap.toml                  # adrmap configuration (site name, ADR directory)
