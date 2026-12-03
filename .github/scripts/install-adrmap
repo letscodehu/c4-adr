@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Install a pinned adrmap release (Linux x86_64) and verify its SHA-256 checksum.
+#
+# Usage: install-adrmap VERSION SHA256 DEST_DIR
+#
+#   VERSION   release tag, e.g. v0.2.0
+#   SHA256    expected SHA-256 of adrmap-x86_64-unknown-linux-musl.tar.gz, as listed in the
+#             release's checksums.txt. It is pinned in the workflow, so a release asset that
+#             changes after we pinned it is refused instead of installed.
+#   DEST_DIR  directory to put the adrmap binary in (created if missing)
+#
+# Exit codes: 0 = installed, non-zero = download failed or checksum mismatch.
+
+set -euo pipefail
+
+if [ "$#" -ne 3 ]; then
+  echo "usage: install-adrmap VERSION SHA256 DEST_DIR" >&2
+  exit 2
+fi
+version="$1"
+sha256="$2"
+dest="$3"
+
+asset=adrmap-x86_64-unknown-linux-musl.tar.gz
+url="https://github.com/adrmap/adrmap/releases/download/$version/$asset"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+curl -fsSL --retry 3 -o "$tmp/$asset" "$url"
+(cd "$tmp" && echo "$sha256  $asset" | sha256sum -c -)
+tar -xzf "$tmp/$asset" -C "$tmp" adrmap
+mkdir -p "$dest"
+install -m 0755 "$tmp/adrmap" "$dest/adrmap"
+"$dest/adrmap" --version

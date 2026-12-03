@@ -1,13 +1,11 @@
 ---
+title: Introduce an event bus (RabbitMQ)
 status: accepted
 date: 2026-11-20
+tags: []
+deciders: []
+supersedes: [0005-synchronous-rest-between-order-and-inventory]
 ---
-
-# Introduce an event bus (RabbitMQ)
-
-* Status: Accepted
-* Supersedes: [ADR-0005: Synchronous REST between Order and Inventory](0005-synchronous-rest-between-order-and-inventory.md)
-* Date: 2026-11-20
 
 ## Context and Problem Statement
 

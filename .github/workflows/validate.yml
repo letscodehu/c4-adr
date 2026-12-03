@@ -1,5 +1,8 @@
 name: validate
 
+# Validates the Structurizr DSL workspace and the ADRs on every pull request and
+# push to main. See README.md, "How the CI works".
+
 on:
   pull_request:
   push:
@@ -8,6 +11,11 @@ on:
 env:
   WORKSPACE: docs/architecture/workspace.dsl
   STRUCTURIZR_CLI_IMAGE: structurizr/cli:2025.11.09
+  SCRIPTS_DIR: .github/scripts
+  # adrmap, pinned: the version and the SHA-256 of adrmap-x86_64-unknown-linux-musl.tar.gz
+  # from the release's checksums.txt. Keep both in sync with pages.yml.
+  ADRMAP_VERSION: v0.2.0
+  ADRMAP_SHA256: 57b666eb668fe61bbfb0f326cfe1411bfdaded83306bd40a97c9f308dcc4d1d2
 
 permissions:
   contents: read
@@ -25,3 +33,38 @@ jobs:
             -v "${{ github.workspace }}:/usr/local/structurizr" \
             "$STRUCTURIZR_CLI_IMAGE" \
             validate -workspace "$WORKSPACE"
+
+  adrs:
+    name: Validate ADRs (adrmap build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install adrmap
+        run: '"$SCRIPTS_DIR/install-adrmap" "$ADRMAP_VERSION" "$ADRMAP_SHA256" "$RUNNER_TEMP/bin"'
+
+      - name: Build the ADR site
+        run: |
+          # adrmap build checks every ADR (front matter, status, date, supersedes, ...)
+          # and exits with 1 if any ADR is invalid. Warnings (e.g. our NNNN-slug.md file
+          # names) do not fail it. Each problem is one line: `file[:line]: message`.
+          set +e
+          "$RUNNER_TEMP/bin/adrmap" build --out "$RUNNER_TEMP/adr-site" 2> "$RUNNER_TEMP/adrmap.log"
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/adrmap.log"
+
+          # Turn every error into an annotation on the file, so the pull request shows it.
+          re='^([^:[:space:]]+)(:([0-9]+))?: (.*)$'
+          while IFS= read -r line; do
+            case "$line" in *": warning: "* | "error: "*) continue ;; esac
+            if [[ "$line" =~ $re ]]; then
+              file="${BASH_REMATCH[1]}" lineno="${BASH_REMATCH[3]}" msg="${BASH_REMATCH[4]}"
+              echo "::error file=$file${lineno:+,line=$lineno},title=Invalid ADR::$file: $msg"
+            fi
+          done < "$RUNNER_TEMP/adrmap.log"
+
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=adrmap build::adrmap build failed (exit $status): fix the ADRs listed above. See README.md, \"Writing an ADR\"."
+          fi
+          exit "$status"

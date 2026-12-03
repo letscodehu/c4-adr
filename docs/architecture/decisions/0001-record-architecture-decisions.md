@@ -1,7 +1,11 @@
-# Record architecture decisions
-
-* Status: Accepted
-* Date: 2026-11-19
+---
+title: Record architecture decisions
+status: accepted
+date: 2026-11-19
+tags: []
+deciders: []
+supersedes: []
+---
 
 ## Context and Problem Statement
 

@@ -1,12 +1,11 @@
 ---
-status: superseded by ADR-0006
+title: Synchronous REST between Order and Inventory
+status: superseded
 date: 2026-11-20
+tags: []
+deciders: []
+supersedes: []
 ---
-
-# Synchronous REST between Order and Inventory
-
-* Status: Superseded by [ADR-0006: Introduce an event bus (RabbitMQ)](0006-introduce-an-event-bus-rabbitmq.md)
-* Date: 2026-11-20
 
 ## Context and Problem Statement
 

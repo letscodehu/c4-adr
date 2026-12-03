@@ -1,11 +1,15 @@
 name: adr-guard
 
 # A pull request that changes the C4 model must add or modify an ADR, and a pull
-# request that adds or modifies an ADR must change the model. See README.md,
-# "How the CI works".
+# request that adds or modifies an ADR must change the model. One exception: the
+# `adr-format-only` label lets an ADR change through without a model change (for
+# format-only ADR edits). It never lets a model change through without an ADR.
+# See README.md, "How the CI works".
 
 on:
   pull_request:
+    # labeled / unlabeled: adding or removing the adr-format-only label re-runs the guard.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 env:
   WORKSPACE: docs/architecture/workspace.dsl
@@ -15,6 +19,11 @@ env:
 
 permissions:
   contents: read
+
+# Label events can come in quick succession: only the newest run of a pull request counts.
+concurrency:
+  group: adr-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   tests:
@@ -45,6 +54,9 @@ jobs:
       - name: Check that model and ADR changes go together
         env:
           BASE_REF: ${{ github.base_ref }}
+          FORMAT_ONLY_LABEL: adr-format-only
+          # "true" if the pull request has the adr-format-only label (at the time of this event).
+          FORMAT_ONLY: ${{ contains(github.event.pull_request.labels.*.name, 'adr-format-only') }}
         run: |
           json="$(basename "$WORKSPACE" .dsl).json"
 
@@ -72,17 +84,29 @@ jobs:
               verdict="PASS: neither the model nor any ADR changed."
               advice="" ;;
             true/false)
+              # The adr-format-only label never applies here.
               result=fail
               verdict="FAIL: the model changed, but no ADR was added or modified in $DECISIONS_DIR/."
-              advice="Every model change needs a decision. Add a new ADR (\`$DECISIONS_DIR/NNNN-kebab-title.md\`, MADR format) that explains why the model changes, or update the ADR this change implements. If the model change was not intended, revert it." ;;
+              advice="Every model change needs a decision. Add a new ADR (\`$DECISIONS_DIR/NNNN-kebab-title.md\`, see README.md, \"Writing an ADR\") that explains why the model changes, or update the ADR this change implements. If the model change was not intended, revert it."
+              if [ "$FORMAT_ONLY" = true ]; then
+                advice="$advice The \`$FORMAT_ONLY_LABEL\` label does not help here: it only allows an ADR change without a model change, never a model change without an ADR."
+              fi ;;
             false/true)
-              result=fail
-              verdict="FAIL: an ADR was added or modified, but the model did not change."
-              advice="ADRs and the model change together. Add the model change the decision drives to \`$WORKSPACE\` in this pull request, or move the ADR edit into the pull request that changes the model. Only views and styles changed? Those do not count as a model change." ;;
+              if [ "$FORMAT_ONLY" = true ]; then
+                result=pass
+                verdict="PASS (exception): an ADR was added or modified without a model change, allowed only because the pull request has the \`$FORMAT_ONLY_LABEL\` label."
+                advice=""
+              else
+                result=fail
+                verdict="FAIL: an ADR was added or modified, but the model did not change."
+                advice="ADRs and the model change together. Add the model change the decision drives to \`$WORKSPACE\` in this pull request, or move the ADR edit into the pull request that changes the model. Only views and styles changed? Those do not count as a model change. Only the format of the ADRs changed (front matter, layout), not a decision? Then a maintainer can add the \`$FORMAT_ONLY_LABEL\` label to the pull request."
+              fi ;;
           esac
+          label_note="\`$FORMAT_ONLY_LABEL\` label: $([ "$FORMAT_ONLY" = true ] && echo "present (allows an ADR change without a model change; never a model change without an ADR)" || echo "absent")"
 
           # The first line of the log is the verdict.
           if [ "$result" = pass ]; then echo "$verdict"; else echo "::error title=adr-guard::$verdict"; fi
+          echo "$label_note"
           echo
           cat "$RUNNER_TEMP/model-diff.txt"
           echo
@@ -99,6 +123,8 @@ jobs:
             echo
             echo "**$verdict**"
             if [ -n "$advice" ]; then echo; echo "**What to do:** $advice"; fi
+            echo
+            echo "$label_note"
             echo
             echo "### Model changes"
             echo

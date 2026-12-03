@@ -34,7 +34,8 @@ small ones, each answering one question. Here the model is written as text in
 important decision: the context (what problem we had), the options we considered, what
 we decided and what it costs us. ADRs are numbered and never deleted. When a decision
 changes, a new ADR *supersedes* the old one, so you can always see why the system looks
-the way it does. This repository uses the [MADR](https://adr.github.io/madr/) format.
+the way it does. This repository uses the [MADR](https://adr.github.io/madr/) format, with
+the title, status and date in a YAML front matter (see [Writing an ADR](#writing-an-adr)).
 
 The point of this repository is that the two belong together: the ADR says **why**, the
 C4 diagram shows **what** changed, and both arrive in the same pull request.
@@ -170,10 +171,15 @@ who never open a pull request.
   [Deployment](https://letscodehu.github.io/c4-adr/main/webshop/deployment/) and the
   [Checkout](https://letscodehu.github.io/c4-adr/main/webshop/dynamic/) dynamic view.
 - The **decisions** ([ADR site](https://letscodehu.github.io/c4-adr/adr/), built with
-  [log4brains](https://github.com/thomvaill/log4brains)): ADR-0001 to ADR-0006 on a
-  timeline, with their status and full-text search (try "RabbitMQ"). ADR-0005 is marked
-  *superseded* with a link to ADR-0006, and ADR-0006 links back with *Supersedes
-  ADR-0005*. ADR-0007 is not here: it is still in an open pull request, not on `main`.
+  [adrmap](https://github.com/adrmap/adrmap)): ADR-0001 to ADR-0006 on a timeline, with
+  their status and full-text search (try "RabbitMQ"). ADR-0005 has a *Superseded by*
+  banner that links to ADR-0006, and ADR-0006 links back with *Supersedes ADR-0005*.
+  ADR-0007 is not here: it is still in an open pull request, not on `main`.
+
+The ADRs in the pull requests above still show their original header (a `# Title` line
+and a `* Status:` / `* Date:` list). Later, in one format-only pull request, the header
+became the YAML front matter that adrmap reads
+([PR #37](https://github.com/letscodehu/c4-adr/pull/37)); the text of the ADRs did not change.
 
 ### For tech leads and architects
 
@@ -185,7 +191,7 @@ workflow puts Before / After images in every pull request, so reviewers can judg
 change without reading DSL, and `validate` and `pages` keep the DSL valid and the
 published site current. The details are in [How the CI works](#how-the-ci-works).
 
-The layout (`docs/architecture/workspace.dsl`, `decisions/` published with log4brains,
+The layout (`docs/architecture/workspace.dsl`, `decisions/` published with adrmap,
 and the four workflows) can serve as the starting point of a template repository for your
 own teams. This repository is a demo, not a template: copy what you need.
 
@@ -196,11 +202,17 @@ One `pages` workflow run publishes two static sites to GitHub Pages:
 | Site | URL | Built with |
 | --- | --- | --- |
 | The C4 views (diagrams) | **<https://letscodehu.github.io/c4-adr/>** | [Structurizr site generatr](https://github.com/avisi-cloud/structurizr-site-generatr) from `workspace.dsl` |
-| The ADRs (decisions) | **<https://letscodehu.github.io/c4-adr/adr/>** | [log4brains](https://github.com/thomvaill/log4brains) from `docs/architecture/decisions/` |
+| The ADRs (decisions) | **<https://letscodehu.github.io/c4-adr/adr/>** | [adrmap](https://github.com/adrmap/adrmap) from `docs/architecture/decisions/` |
 
-The ADR site has a decision timeline, full-text search and the *superseded* links; its
-home page links back to the diagrams. The old `main/decisions/` page of the Structurizr
-site redirects to the ADR site.
+The ADR site, *Webshop architecture decisions*, shows every ADR on a timeline (newest
+first) with its status. The search box on top of the timeline searches the titles and the
+full text, forgives typos and matches word prefixes (try "RabbitMQ"); **Filters** narrows
+the timeline by status and date. A superseded ADR has a *Superseded by* banner linking to
+the ADR that replaced it, and both link to each other. ADRs are never deleted: when a
+decision changes, a new ADR supersedes the old one. Every decision arrives on `main` in a
+pull request together with its model change, and the C4 views it shapes are on the
+[Structurizr site](https://letscodehu.github.io/c4-adr/). The old `main/decisions/` page
+of the Structurizr site redirects to the ADR site.
 
 ## Repository structure
 
@@ -208,14 +220,13 @@ site redirects to the ADR site.
 docs/
   architecture/
     workspace.dsl            # Structurizr DSL workspace (C4 model + views)
-    decisions/               # ADRs in MADR format, published with log4brains
+    decisions/               # ADRs in MADR format with a YAML front matter, published with adrmap
       0001-record-architecture-decisions.md
-    adr-index.md             # home page of the log4brains ADR site
-.log4brains.yml              # log4brains configuration (project name, ADR folder)
+adrmap.toml                  # adrmap configuration (site name, ADR directory)
 .github/
   workflows/
-    validate.yml             # validates the DSL on every pull request and push to main
-    pages.yml                # builds the Structurizr and log4brains sites and deploys them to GitHub Pages
+    validate.yml             # validates the DSL and the ADRs on every pull request and push to main
+    pages.yml                # builds the Structurizr and adrmap sites and deploys them to GitHub Pages
     adr-guard.yml            # fails a pull request that changes the model without an ADR, or vice versa
     diagrams.yml             # renders the views and comments Before / After images on every pull request
   scripts/
@@ -225,7 +236,7 @@ docs/
     render-views             # renders every view of a git revision to PNG and SVG, optionally highlighted
     publish-previews         # pushes rendered images to the orphan diagram-previews branch
     preview-comment          # builds the Before / After diagram preview comment
-    log4brains-prepare       # adapts the ADR format for log4brains in the CI checkout
+    install-adrmap           # installs the pinned adrmap release and verifies its checksum
     tests/                   # unit tests and fixtures for the scripts above
 ```
 
@@ -237,10 +248,28 @@ GitHub Pages, to workflow artifacts and to the orphan `diagram-previews` branch 
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| `validate` | every pull request, push to `main` | Validates `workspace.dsl` with the Structurizr CLI. |
-| `pages` | push to `main`, manual (`workflow_dispatch`) | Builds the Structurizr site (C4 views) and the log4brains site (ADRs, under `/adr/`) and deploys both to GitHub Pages in one artifact (see below). |
-| `adr-guard` | every pull request | Checks that model changes and ADR changes go together (see below), and runs the unit tests of the CI scripts. |
+| `validate` | every pull request, push to `main` | Validates `workspace.dsl` with the Structurizr CLI, and the ADRs with `adrmap build` (see [validate](#validate)). |
+| `pages` | push to `main`, manual (`workflow_dispatch`) | Builds the Structurizr site (C4 views) and the adrmap site (ADRs, under `/adr/`) and deploys both to GitHub Pages in one artifact (see below). |
+| `adr-guard` | every pull request, and when a label is added or removed | Checks that model changes and ADR changes go together (see below), and runs the unit tests of the CI scripts. |
 | `diagrams` | every pull request | Renders every view before and after the pull request, and keeps one bot comment with Before / After images up to date (see below). |
+
+### validate
+
+Two jobs:
+
+- **Validate Structurizr DSL**: `structurizr/cli validate` on `workspace.dsl`.
+- **Validate ADRs (adrmap build)**: builds the ADR site (and throws it away). `adrmap build`
+  checks every ADR and exits with 1 if one is invalid: no front matter, a YAML error, a
+  missing `title`, `status` or `date`, an unknown status (`status: foo`), an invalid date,
+  or a `supersedes` entry that is not an existing ADR. The log lists every problem as
+  `file[:line]: message`, and each error is also an annotation on the file in the pull
+  request. Warnings do not fail the job: adrmap warns about every ADR because our file
+  names are `NNNN-slug.md`, not the `YYYYMMDD-slug.md` it suggests, and we keep them.
+
+adrmap is pinned: `ADRMAP_VERSION` and `ADRMAP_SHA256` (the SHA-256 of the Linux release
+archive, from the release's `checksums.txt`) are set in `validate.yml` and `pages.yml`.
+`.github/scripts/install-adrmap` downloads that release and refuses it if the checksum
+does not match. To upgrade, change both values in both workflows.
 
 ### adr-guard
 
@@ -251,8 +280,18 @@ in `docs/architecture/decisions/`.
 | --- | --- | --- |
 | yes | yes | ✅ pass |
 | no | no | ✅ pass (e.g. README or CI changes) |
-| yes | no | ❌ fail: a model change needs a decision |
-| no | yes | ❌ fail: a decision without a model change |
+| yes | no | ❌ fail: a model change needs a decision (the `adr-format-only` label does **not** change this) |
+| no | yes | ❌ fail: a decision without a model change, ✅ pass with the `adr-format-only` label |
+
+**The `adr-format-only` label** is for pull requests that change only the *format* of
+ADRs, not a decision: for example the one-time conversion of the ADR headers to the
+adrmap front matter. With the label, the guard passes an ADR change without a model
+change, and the first line of the log and the job summary say that it passed *because of
+the label*. The label is one-way: it **never** lets a model change through without an
+ADR, and it is not for new or changed decisions (those come with their model change).
+Adding or removing the label re-runs the guard (`labeled` / `unlabeled` events), and the
+guard reads the labels the pull request had at that moment. Whoever adds the label vouches
+that the ADR edit is format-only; reviewers should check the diff.
 
 How it works: the workflow exports the workspace of the base revision (the merge base
 with the target branch, checked out into a temporary `git worktree`) and of the pull
@@ -286,11 +325,12 @@ summary say which case you hit, list every model difference (`+` added, `-` remo
 `~` changed) and the ADRs touched, and say what to do:
 
 - *Model changed, no ADR:* add an ADR (`docs/architecture/decisions/NNNN-kebab-title.md`,
-  MADR format) that explains why the model changes, or update the ADR this change
+  see [Writing an ADR](#writing-an-adr)) that explains why the model changes, or update the ADR this change
   implements. If the model change was not intended, revert it.
 - *ADR changed, model did not:* add the model change the decision drives to
   `workspace.dsl` in the same pull request, or move the ADR edit into the pull request
-  that changes the model.
+  that changes the model. If the pull request changes only the format of the ADRs, add
+  the `adr-format-only` label (see above).
 
 Run the `model-diff` tests and the comparison locally (Docker and Python 3 needed):
 
@@ -408,33 +448,53 @@ deployment publishes them together:
 
 1. The Structurizr site generatr builds the C4 views from `workspace.dsl` into
    `build/site` (the site root, the views are under `main/`).
-2. log4brains (pinned version, pinned Node.js, run with `npx`, no `package.json`)
+2. adrmap (the pinned release, see [validate](#validate); a single binary, no Node.js)
    builds the ADR site from `docs/architecture/decisions/` into `build/site/adr`, with
-   `docs/architecture/adr-index.md` as its home page. It needs the full git history
-   (`fetch-depth: 0`) for the dates and authors it shows.
+   the settings of `adrmap.toml`. Its links are relative, so it needs no base path.
 3. The old, now empty `main/decisions/` page of the Structurizr site is replaced by a
    redirect to `/adr/`.
 
-**Why `log4brains-prepare`?** log4brains reads the status and date from the MADR header
-list (`* Status: ...`, `* Date: ...`), so before the build the script adapts the ADRs
-**in the CI checkout only** (never committed), without changing their content:
+A new ADR shows up on the ADR site after it is merged (or after a manual run of `pages`),
+with no extra step.
 
-- It removes the YAML front matter (`status:`, `date:`): log4brains does not read it,
-  and in front of the title it hides the header list. The header list repeats the same
-  values.
-- In `* Status: Superseded by [ADR-0006: ...](0006-....md)` it uses the file slug as the
-  link text: log4brains takes the superseding ADR from that text.
-- It moves the Status and Date items in front of other header items such as
-  `* Supersedes: ...`, so the list renders correctly after log4brains removes them.
+## Writing an ADR
 
-So ADRs keep their current format (front matter included): a new ADR shows up
-on the ADR site after it is merged (or after a manual run of `pages`), with no extra
-step.
+An ADR is a Markdown file in `docs/architecture/decisions/`, named `NNNN-kebab-title.md`
+(the next free number, e.g. `0008-split-out-inventory.md`). It starts with a YAML front
+matter that [adrmap](https://github.com/adrmap/adrmap#adr-format) reads; the body follows
+the [MADR](https://adr.github.io/madr/) sections and has no `# Title` line, because the
+title is in the front matter:
+
+```markdown
+---
+title: Introduce an event bus (RabbitMQ)
+status: accepted
+date: 2026-11-20
+tags: []
+deciders: []
+supersedes: [0005-synchronous-rest-between-order-and-inventory]
+---
+
+## Context and Problem Statement
+...
+```
+
+- `title`, `status` and `date` (`YYYY-MM-DD`) are required. `status` is one of `draft`,
+  `proposed`, `accepted`, `rejected`, `deprecated` and `superseded`.
+- `supersedes` lists the ids (file names without `.md`) of the ADRs this one replaces.
+  Set the status of each replaced ADR to `superseded`; the site then shows *Superseded by*
+  on the old ADR and *Supersedes* on the new one. `adrmap supersede <old> <new>` does both.
+- `tags` and `deciders` are optional lists.
+
+`adrmap new "Title"` can write the skeleton for you, but it names the file after today's
+date (`20261203-title.md`), so rename it to the `NNNN-` form we use. Copying the front
+matter of an existing ADR works just as well. Check your ADR locally with `adrmap build`
+(see [Running locally](#running-locally)); `validate` does the same on the pull request.
 
 ## Running locally
 
-You need Docker, and Node.js 22 for the ADR site. Run the commands from the repository
-root.
+You need Docker, and [adrmap](https://github.com/adrmap/adrmap#installation) v0.2.0 for
+the ADR site. Run the commands from the repository root.
 
 Validate the DSL:
 
@@ -460,16 +520,12 @@ docker run --rm -p 8080:8080 -v "$PWD:/var/model" ghcr.io/avisi-cloud/structuriz
 
 and browse to <http://localhost:8080>.
 
-Preview the ADR site with live reload. `log4brains-prepare` changes the ADR files in
-place, so run it in a throwaway clone (inside the git-ignored `build/`), never in your
-working copy:
+Check the ADRs and build the ADR site into `.adrmap/out` (git-ignored), or preview it
+with live reload on <http://localhost:4004>:
 
 ```sh
-git clone . build/adr-preview
-cd build/adr-preview
-.github/scripts/log4brains-prepare docs/architecture/decisions
-cp docs/architecture/adr-index.md docs/architecture/decisions/index.md
-npx --yes log4brains@1.1.0 preview
+adrmap build
+adrmap preview --open
 ```
 
 ## License
