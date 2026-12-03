@@ -178,7 +178,8 @@ who never open a pull request.
 
 The ADRs in the pull requests above still show their original header (a `# Title` line
 and a `* Status:` / `* Date:` list). Later, in one format-only pull request, the header
-became the YAML front matter that adrmap reads; the text of the ADRs did not change.
+became the YAML front matter that adrmap reads
+([PR #37](https://github.com/letscodehu/c4-adr/pull/37)); the text of the ADRs did not change.
 
 ### For tech leads and architects
 
