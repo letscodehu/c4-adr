@@ -1,7 +1,11 @@
-# Use PostgreSQL
-
-* Status: Accepted
-* Date: 2026-11-20
+---
+title: Use PostgreSQL
+status: accepted
+date: 2026-11-20
+tags: []
+deciders: []
+supersedes: []
+---
 
 ## Context and Problem Statement
 

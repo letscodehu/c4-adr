@@ -1,7 +1,11 @@
-# Payments via an external PSP (Stripe)
-
-* Status: Accepted
-* Date: 2026-11-20
+---
+title: Payments via an external PSP (Stripe)
+status: accepted
+date: 2026-11-20
+tags: []
+deciders: []
+supersedes: []
+---
 
 ## Context and Problem Statement
 

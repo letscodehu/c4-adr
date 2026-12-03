@@ -1,7 +1,11 @@
-# Start with a modular monolith
-
-* Status: Accepted
-* Date: 2026-11-20
+---
+title: Start with a modular monolith
+status: accepted
+date: 2026-11-20
+tags: []
+deciders: []
+supersedes: []
+---
 
 ## Context and Problem Statement
 

@@ -1,0 +1,8 @@
+[project]
+name = "Webshop architecture decisions"
+
+[adr]
+dirs = ["docs/architecture/decisions"]
+
+[build]
+out_dir = ".adrmap/out"
