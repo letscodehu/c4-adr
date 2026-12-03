@@ -3,7 +3,7 @@ workspace "Webshop" "C4 model of an imaginary webshop, evolved through Architect
     !identifiers hierarchical
 
     model {
-        customer = person "Customer" "A person who browses the catalogue and places orders."
+        customer = person "Customer" "A person who browses the catalogue, places orders and pays for them."
 
         webshop = softwareSystem "Webshop" "Lets customers browse products, place orders and track them." {
             webApp = container "Web Application" "Single-page application that customers use in their browser to browse products and place orders." "TypeScript, React" {
