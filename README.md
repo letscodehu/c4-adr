@@ -221,6 +221,16 @@ pull request together with its model change, and the C4 views it shapes are on t
 [Structurizr site](https://letscodehu.github.io/c4-adr/). The old `main/decisions/` page
 of the Structurizr site redirects to the ADR site.
 
+## Agent readiness assessment
+
+[`agent-readiness/ASSESSMENT.md`](agent-readiness/ASSESSMENT.md) is an instruction file
+for a coding agent. Open any repository with your agent, give it the file (for example
+"follow agent-readiness/ASSESSMENT.md from the c4-adr repository"), and it scores how
+well that repository helps agents understand its architecture and decisions: five
+dimensions, 0-2 points each. The assessment is read-only: it runs no build, test or other
+command and changes nothing. You get a private assessment with reasons and next steps,
+and an anonymized scorecard that is safe to share.
+
 ## Repository structure
 
 ```
@@ -232,6 +242,8 @@ docs/
     decisions/               # ADRs in MADR format with a YAML front matter, published with adrmap
       0001-record-architecture-decisions.md
 adrmap.toml                  # adrmap configuration (site name, ADR directory)
+agent-readiness/
+  ASSESSMENT.md              # read-only agent instructions: readiness score and shareable scorecard
 .github/
   workflows/
     validate.yml             # validates the DSL and the ADRs on every pull request and push to main
