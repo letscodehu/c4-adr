@@ -12,6 +12,9 @@ This directory holds the harness and the method. The repository under test, its 
 and its results live in a **suite** (see [Writing a suite](#writing-a-suite)). Keep a
 suite next to the code it tests, in that repository, if the code is private.
 
+**Results:** the first run, on a private production SaaS codebase, is published at
+<https://letscodehu.github.io/c4-adr/benchmark/> (see [Results site](#results-site)).
+
 ## Design
 
 ### Levels: how much architecture context the repository has
@@ -158,6 +161,25 @@ attempt leaves `prompt.md`, the raw agent output, `meta.json`, `diff.patch`,
 `tests.txt`, `checks.json` and `judge.json` in `$W/runs/<task>/<level>/<agent>/r<n>/`.
 `report` writes `results.json` (every attempt and every cell: means and standard
 deviations) and a short `results.md` table.
+
+## Results site
+
+[`site/`](site/) is a static page that shows one report: the setup, a behaviour matrix
+per task, the scores by level, every cell and every run with the judge's summary. The
+`pages` workflow publishes it under `/benchmark/`. To update it from a new report:
+
+```sh
+python3 site/export.py results.json --facts facts.json --redact <private name> > site/data.js
+```
+
+`export.py` keeps the scores, flags, checks, effort and the judge's summaries, and
+leaves out the agents' final messages, diffs and prompts. Every `--redact` word is
+replaced in the text it keeps, and the export fails if one is left. `facts.json`
+describes the repository under test without naming it: `description`, `stack`,
+`commits`, `merges`, `authors`, `first_commit`, `base_commit_month`, `files`, `loc`,
+`unit_tests`, `containers`, `adrs` and `languages` (`language`, `files`, `loc`,
+`test_loc`, `role`). The page's headline and findings are written for the published
+run: change them with the data.
 
 ## Threats to validity
 

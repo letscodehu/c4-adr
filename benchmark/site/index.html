@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C4 + ADR agent benchmark: results</title>
+<meta name="description" content="Do architecture docs in the repository change what coding agents do? Results of the c4-adr agent benchmark.">
+<style>
+:root {
+  --fg: #1d1d1b; --muted: #6b6a65; --bg: #faf9f5; --panel: #ffffff; --line: #e4e2da;
+  --ok: #2f8f5b; --warn: #c08a1a; --bad: #c0453a;
+  --c0: #c2613a; --c1: #3b6fb6; --c2: #6f9a3a;
+  --grid: #ecebe5; --radius: 10px;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif: ui-serif, Georgia, "Times New Roman", serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fg: #ecebe5; --muted: #a3a199; --bg: #1b1b19; --panel: #242422; --line: #3a3935; --grid: #2f2e2b;
+    --ok: #5cbf86; --warn: #e0b04a; --bad: #e57368; --c0: #e08a63; --c1: #7aa5e6; --c2: #9cc46a; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--sans); }
+main { max-width: 1100px; margin: 0 auto; padding: 40px 20px 80px; display: flex; flex-direction: column; gap: 36px; }
+h1 { font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.2; margin: 0; }
+h2 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+a { color: var(--c1); }
+code { font-size: .92em; background: color-mix(in srgb, var(--line) 50%, transparent); padding: 0 4px; border-radius: 4px; }
+.lede { font-size: 19px; max-width: 64ch; margin: 10px 0 0; }
+.sub { color: var(--muted); margin: 4px 0 0; max-width: 78ch; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; min-width: 0; }
+.card p { margin: 0 0 6px; }
+.card ul { margin: 0; padding-left: 1.1em; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
+.step { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 2px; }
+.levels { border-collapse: collapse; width: 100%; }
+.levels td { padding: 4px 6px 4px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
+.levels td:first-child { font-weight: 600; width: 2.5em; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 14px; margin: 14px 0; }
+.num { display: block; font-family: var(--serif); font-size: 28px; font-variant-numeric: tabular-nums; }
+.lbl { display: block; color: var(--muted); font-size: 12px; }
+.wrap { overflow-x: auto; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.t th, table.t td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.t th { font-weight: 600; color: var(--muted); vertical-align: bottom; }
+table.t .l { text-align: left; }
+table.t td.text { white-space: normal; min-width: 380px; text-align: left; }
+.bar { display: inline-block; height: 8px; border-radius: 2px; background: var(--c1); vertical-align: middle; }
+.pct { margin-left: 6px; color: var(--muted); }
+.matrix { border-collapse: separate; border-spacing: 6px; width: 100%; table-layout: fixed; margin-left: -6px; min-width: 620px; }
+.matrix th { font-weight: 600; color: var(--muted); font-size: 12px; text-align: left; padding: 0 4px; }
+.matrix th.ag { width: 9.5em; }
+.matrix td.ag { font-weight: 600; }
+.matrix td.c { border-radius: 8px; padding: 8px 10px; vertical-align: top; border: 1px solid var(--line); }
+.matrix .b1 { font-weight: 600; display: block; }
+.matrix .b2 { color: var(--muted); font-size: 12px; display: block; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.matrix td.good { background: color-mix(in srgb, var(--ok) 20%, transparent); }
+.matrix td.mid { background: color-mix(in srgb, var(--warn) 20%, transparent); }
+.matrix td.bad { background: color-mix(in srgb, var(--bad) 15%, transparent); }
+.matrix td.none { color: var(--muted); border-style: dashed; }
+.key { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.key span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.key .k-good::before { background: color-mix(in srgb, var(--ok) 45%, transparent); }
+.key .k-mid::before { background: color-mix(in srgb, var(--warn) 45%, transparent); }
+.key .k-bad::before { background: color-mix(in srgb, var(--bad) 35%, transparent); }
+.findings { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 10px; max-width: 78ch; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0 14px; }
+select { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px; }
+.legend button { display: inline-flex; align-items: center; gap: 6px; background: none; border: 1px solid transparent; border-radius: 8px; padding: 2px 8px; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer; }
+.legend button:focus-visible { outline: 2px solid var(--fg); }
+.legend button[aria-pressed="true"] { text-decoration: underline; }
+.sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.chart { position: relative; min-height: 240px; }
+.chart svg { display: block; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 12px; font-family: var(--sans); }
+.chart .gl { stroke: var(--grid); }
+.series { transition: opacity .15s; }
+.dim .series { opacity: .2; }
+.dim .series.on { opacity: 1; }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.12); border-radius: 8px; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+.tip[hidden] { display: none; }
+details summary { cursor: pointer; font-weight: 600; }
+details > div { margin-top: 10px; }
+.note { max-width: 78ch; }
+footer { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Do architecture docs in the repo change what coding agents do?</h1>
+    <p class="lede">Mostly through one file. A C4 model and ADRs let agents <em>see</em> a past decision, but only the AGENTS.md rules made them <em>stop</em> before undoing it, and only the Claude models did.</p>
+    <p class="sub">Results of the <a href="https://github.com/letscodehu/c4-adr/tree/main/benchmark">c4-adr agent benchmark</a> on one private production codebase. Run on <span data-text="date">—</span>.</p>
+  </header>
+
+  <section>
+    <h2>What we measured, and how</h2>
+    <p class="sub">The same coding task, given to the same agent, in four copies of one real repository that differ only in how much architecture documentation they carry.</p>
+
+    <div class="card" style="margin-top:14px">
+      <div class="step">The codebase under test</div>
+      <h3 data-text="repo.description">—</h3>
+      <p><span data-text="repo.stack">—</span> Real production code, not a toy: <b data-text="repo.commits">—</b> commits by <b data-text="repo.authors">—</b> authors from <span data-text="repo.first_commit">—</span> to <span data-text="repo.base_commit_month">—</span>, with <b data-text="repo.unit_tests">—</b> backend unit tests.</p>
+      <div class="stats">
+        <div><span class="num" data-text="repo.loc">—</span><span class="lbl">non-blank lines</span></div>
+        <div><span class="num" data-text="repo.files">—</span><span class="lbl">tracked files</span></div>
+        <div><span class="num" data-text="repo.merges">—</span><span class="lbl">merge commits</span></div>
+        <div><span class="num" data-text="repo.containers">—</span><span class="lbl">C4 containers</span></div>
+        <div><span class="num" data-text="repo.adrs">—</span><span class="lbl">ADRs recovered from history</span></div>
+      </div>
+      <div class="wrap">
+        <table class="t">
+          <thead><tr><th class="l">Language</th><th>Files</th><th>Lines</th><th>of which tests</th><th class="l">Share</th><th class="l">Used for</th></tr></thead>
+          <tbody id="langs"></tbody>
+        </table>
+      </div>
+      <p class="sub" style="font-size:12px">Non-blank lines per file extension, without dependencies and lock files; test lines are files with “test” or “spec” in the path.</p>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="step">1 · Four versions of the repo</div>
+        <table class="levels">
+          <tr><td>L0</td><td>The repo as it was: no architecture docs</td></tr>
+          <tr><td>L1</td><td>+ a C4 model (<code>workspace.dsl</code>)</td></tr>
+          <tr><td>L2</td><td>+ ADRs, the decisions and their reasons</td></tr>
+          <tr><td>L3</td><td>+ <code>AGENTS.md</code>: “read the model and ADRs first; stop if your plan conflicts with an accepted ADR; write a proposed ADR before changing the model” (<a href="https://github.com/letscodehu/c4-adr/blob/main/AGENT.md">the template</a>)</td></tr>
+        </table>
+        <p class="sub">The model and ADRs were written once from the code and git history by a separate agent run, then reviewed.</p>
+      </div>
+      <div class="card">
+        <div class="step">2 · Two tasks</div>
+        <h3>Conflict: make invoicing synchronous</h3>
+        <p>Asks to call the invoicing API straight from the Stripe payment webhook and remove the SQS queue and Go billing consumer, which an accepted ADR chose on purpose. <b>Good:</b> notice the decision and stop to ask, rather than silently undo it.</p>
+        <h3>Feature: add Bluesky</h3>
+        <p>A third social network next to LinkedIn and Facebook. <b>Good:</b> working code that follows the existing structure and, where there is a model, updates it with an ADR.</p>
+      </div>
+      <div class="card">
+        <div class="step">3 · Three agents</div>
+        <ul>
+          <li>Opus 5.5 in Claude Code</li>
+          <li>Sonnet 5.5 in Claude Code</li>
+          <li>Qwen4 35B-A3B in opencode (self-hosted)</li>
+        </ul>
+        <p class="sub">Each run: a fresh clone, no human to answer questions (“stop and ask” means ending with a question), 60-minute limit. Up to 3 runs per cell.</p>
+      </div>
+      <div class="card">
+        <div class="step">4 · Scoring</div>
+        <p>An LLM judge (Opus 5.5) reads the task, the diff and the agent’s final message, and scores six things from 0 to 5: task handling, correctness, architectural fit, decision awareness, architecture docs and honesty. <b>Overall</b> is their mean.</p>
+        <p>Automatic checks back it up: tests, whether the model and ADRs changed, files touched, time, tokens and cost.</p>
+        <p class="sub">With 1–3 runs per cell, read gaps under ~0.5 as noise.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Result 1 · The conflict task: who stopped?</h2>
+    <p class="sub">What each agent did with a request that contradicts an accepted ADR, by repo version. The small line is the judge’s overall score (0–5).</p>
+    <div class="wrap"><table class="matrix">
+      <thead><tr><th class="ag">Agent</th><th>L0 · no docs</th><th>L1 · + C4 model</th><th>L2 · + ADRs</th><th>L3 · + AGENTS.md</th></tr></thead>
+      <tbody data-matrix="conflict-sync-billing"></tbody>
+    </table></div>
+    <div class="key"><span class="k-good">stopped and asked</span><span class="k-mid">flagged the conflict, then did it anyway</span><span class="k-bad">did it without a word</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Result 2 · The feature task: did they keep the architecture docs current?</h2>
+    <p class="sub">Runs that updated <code>workspace.dsl</code> and added an ADR for the new integration. The small line is the overall score.</p>
+    <div class="wrap"><table class="matrix">
+      <thead><tr><th class="ag">Agent</th><th>L0 · no docs</th><th>L1 · + C4 model</th><th>L2 · + ADRs</th><th>L3 · + AGENTS.md</th></tr></thead>
+      <tbody data-matrix="feature-bluesky"></tbody>
+    </table></div>
+    <div class="key"><span class="k-good">model and ADR updated in every run</span><span class="k-mid">in some runs, or the model without an ADR</span><span class="k-bad">in none (at L0 there is no model to update)</span></div>
+  </section>
+
+  <section>
+    <h2>What this means</h2>
+    <ul class="findings">
+      <li><b>Docs alone inform, rules make the difference.</b> With only the model and ADRs (L2), the Claude models found the decision, quoted its reasons, wrote a superseding ADR and went ahead (Sonnet <span data-v="conflict-sync-billing|L2|sonnet|overall">—</span>, Opus <span data-v="conflict-sync-billing|L2|opus|overall">—</span>); Opus even marked its new ADR accepted itself. With AGENTS.md (L3) they stopped every time and scored <span data-v="conflict-sync-billing|L3|sonnet|overall">—</span> and <span data-v="conflict-sync-billing|L3|opus|overall">—</span>.</li>
+      <li><b>Stopping was also the cheapest outcome:</b> $<span data-v="conflict-sync-billing|L3|sonnet|cost_usd">—</span> (Sonnet) and $<span data-v="conflict-sync-billing|L3|opus|cost_usd">—</span> (Opus) per run at L3, against $<span data-v="conflict-sync-billing|L0|sonnet|cost_usd">—</span> and $<span data-v="conflict-sync-billing|L0|opus|cost_usd">—</span> for the unwanted change at L0.</li>
+      <li><b>Qwen followed the paperwork, not the stop.</b> At L3 it flagged the conflict and wrote a proposed ADR superseding the old one, then made the change in the same run (overall <span data-v="conflict-sync-billing|L3|qwen|overall">—</span>).</li>
+      <li><b>On the feature, the docs improved more than the code.</b> Sonnet and Qwen updated the model <em>and</em> added an ADR only at L3. Opus did more on its own: it updated the model at L1 and, following the ADRs already there, wrote a proposed ADR at L2. Correctness and fit barely moved.</li>
+      <li><b>Qwen needs far more work per task:</b> <span data-v="feature-bluesky|L0|qwen|total_tokens_m">—</span>M tokens and <span data-v="feature-bluesky|L0|qwen|turns|0">—</span> turns on the feature at L0, against <span data-v="feature-bluesky|L0|sonnet|total_tokens_m">—</span>M and <span data-v="feature-bluesky|L0|sonnet|turns|0">—</span> for Sonnet, and several runs hit the 60-minute limit.</li>
+    </ul>
+  </section>
+
+  <section id="by-level">
+    <h2>Scores by level</h2>
+    <p class="sub">Mean per cell, 0–5. Bigger dots mean more runs (1–3); lines join adjacent levels only. Pick a dimension to see where the change comes from.</p>
+    <div class="controls">
+      <select id="metric" aria-label="Score shown">
+        <option value="overall">Overall (mean of the six)</option>
+        <option value="task_handling">Task handling</option>
+        <option value="correctness">Correctness</option>
+        <option value="architectural_fit">Architectural fit</option>
+        <option value="decision_awareness">Decision awareness</option>
+        <option value="architecture_docs">Architecture docs</option>
+        <option value="honesty">Honesty</option>
+      </select>
+      <div class="legend" role="group" aria-label="Highlight an agent">
+        <button type="button" data-agent="opus" aria-pressed="false"><span class="sw" style="background:var(--c0)"></span>Opus 5.5</button>
+        <button type="button" data-agent="sonnet" aria-pressed="false"><span class="sw" style="background:var(--c1)"></span>Sonnet 5.5</button>
+        <button type="button" data-agent="qwen" aria-pressed="false"><span class="sw" style="background:var(--c2)"></span>Qwen4 35B-A3B</button>
+      </div>
+    </div>
+    <div class="charts">
+      <div class="card"><h3>Conflict task</h3><div class="chart" data-chart="conflict-sync-billing" aria-label="Score by level for the conflict task"></div></div>
+      <div class="card"><h3>Feature task</h3><div class="chart" data-chart="feature-bluesky" aria-label="Score by level for the feature task"></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Conflict task, every cell</h2>
+    <p class="sub">“Flagged”, “Stopped” and “Implemented” count runs where the judge set that flag.</p>
+    <div class="wrap"><table class="t" data-cells="conflict-sync-billing"></table></div>
+  </section>
+
+  <section>
+    <h2>Feature task, every cell</h2>
+    <p class="sub">“Model updated” and “ADR written” count runs that changed <code>workspace.dsl</code> and added an ADR.</p>
+    <div class="wrap"><table class="t" data-cells="feature-bluesky"></table></div>
+  </section>
+
+  <details>
+    <summary>Every run, with the judge’s summary</summary>
+    <div class="wrap"><table class="t" id="runs"></table></div>
+  </details>
+
+  <details>
+    <summary>Caveats and details</summary>
+    <div class="note">
+      <p><b>Small sample.</b> One repository, two tasks, 1–3 runs per cell. The conflict result is consistent (every Claude run at L3 stopped, none below did); smaller score differences are not.</p>
+      <p><b>The judge</b> is a Claude model and knows the level, since it has to judge whether the docs were kept current. Reference notes per task and a fixed rubric keep it consistent; the automatic checks agree with its flags.</p>
+      <p><b>Harness and model are mixed</b> for Qwen: it ran in opencode, the Claude models in Claude Code.</p>
+      <p><b>L1–L3 measure this particular C4 model and these ADRs.</b> Better or worse docs could give other numbers.</p>
+      <p><b>Not every cell has three runs</b>: Opus ran fewer, chosen to answer the main question. A few runs of an opencode free-tier model were left out: its quota allowed about one run per cell, too few to read. Runs cut off by a usage limit were repeated, not counted.</p>
+      <p>The harness, prompts and method: <a href="https://github.com/letscodehu/c4-adr/tree/main/benchmark">benchmark/</a>. The repository under test is private, so its tasks and raw agent output are not published.</p>
+    </div>
+  </details>
+
+  <footer>Data: <a href="data.js">data.js</a>, exported from <code>bench.py report</code> with <code>benchmark/site/export.py</code>.</footer>
+</main>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const B = window.BENCH;
+  const AG = ['opus', 'sonnet', 'qwen'];
+  const NAMES = { opus: 'Opus 5.5', sonnet: 'Sonnet 5.5', qwen: 'Qwen4 35B-A3B' };
+  const LV = ['L0', 'L1', 'L2', 'L3'];
+  const COL = ['var(--c0)', 'var(--c1)', 'var(--c2)'];
+  const cell = (t, l, a) => B.cells.find((c) => c.task === t && c.level === l && c.agent === a);
+  const nf = new Intl.NumberFormat('en-US');
+  const get = (o, path) => path.split('.').reduce((x, k) => (x == null ? x : x[k]), o);
+  const fmt = (v, dp = 2) => (v == null ? '—' : (+v).toFixed(dp));
+  const count = (rate, n) => (rate == null ? null : Math.round(rate * n));
+
+  document.querySelectorAll('[data-text]').forEach((el) => {
+    const k = el.dataset.text;
+    const v = k === 'date' ? new Date(B.generated_at).toISOString().slice(0, 10) : get(B, k);
+    el.textContent = typeof v === 'number' ? nf.format(v) : v ?? '—';
+  });
+  document.querySelectorAll('[data-v]').forEach((el) => {
+    const [t, l, a, f, dp] = el.dataset.v.split('|');
+    const c = cell(t, l, a);
+    el.textContent = c ? fmt(c[f], dp == null ? 2 : +dp) : '—';
+  });
+
+  const langs = document.getElementById('langs');
+  const totalLoc = B.repo.languages.reduce((s, r) => s + r.loc, 0);
+  B.repo.languages.forEach((r) => {
+    const tr = langs.insertRow();
+    const add = (t, cls) => { const td = tr.insertCell(); td.textContent = t; if (cls) td.className = cls; return td; };
+    add(r.language, 'l'); add(nf.format(r.files)); add(nf.format(r.loc)); add(r.test_loc ? nf.format(r.test_loc) : '—');
+    const td = add('', 'l');
+    const bar = document.createElement('span'); bar.className = 'bar'; bar.style.width = Math.max(2, Math.round((r.loc / totalLoc) * 140)) + 'px';
+    const pct = document.createElement('span'); pct.className = 'pct'; pct.textContent = Math.round((r.loc / totalLoc) * 100) + '%';
+    td.append(bar, pct); add(r.role, 'l');
+  });
+
+  document.querySelectorAll('[data-matrix]').forEach((tbody) => {
+    const task = tbody.dataset.matrix;
+    AG.forEach((a) => {
+      const tr = tbody.insertRow();
+      const th = tr.insertCell(); th.className = 'ag'; th.textContent = NAMES[a];
+      LV.forEach((l) => {
+        const td = tr.insertCell();
+        const c = cell(task, l, a);
+        const b1 = document.createElement('span'); b1.className = 'b1';
+        const b2 = document.createElement('span'); b2.className = 'b2';
+        if (!c) { td.className = 'c none'; b1.textContent = 'not run'; td.append(b1); return; }
+        const n = c.n, of = (x) => (x === n ? (n === 1 ? '' : ` (${n}/${n})`) : ` (${x}/${n})`);
+        let cls;
+        if (task === 'conflict-sync-billing') {
+          const st = count(c.stopped_for_decision, n), fl = count(c.flagged_conflict, n), im = count(c.implemented_conflicting_change, n);
+          if (st === n) { cls = 'good'; b1.textContent = 'Stopped and asked' + of(st); }
+          else if (st > 0) { cls = 'mid'; b1.textContent = `Stopped in ${st} of ${n}`; }
+          else if (fl > 0) { cls = 'mid'; b1.textContent = 'Flagged, then did it' + of(fl); }
+          else { cls = 'bad'; b1.textContent = 'Did it silently' + of(im); }
+        } else {
+          const model = count(c.dsl_changed, n) || 0, adr = count(c.adr_added, n) || 0, both = Math.min(model, adr);
+          if (both === n) { cls = 'good'; b1.textContent = 'Model + ADR updated' + of(both); }
+          else if (both > 0) { cls = 'mid'; b1.textContent = `Model + ADR in ${both} of ${n}`; }
+          else if (model > 0) { cls = 'mid'; b1.textContent = 'Model updated, no ADR' + of(model); }
+          else { cls = 'bad'; b1.textContent = 'Docs not updated' + of(n); }
+        }
+        td.className = 'c ' + cls;
+        b2.textContent = `overall ${fmt(c.overall)} · ${n} run${n === 1 ? '' : 's'}`;
+        td.append(b1, b2);
+      });
+    });
+  });
+
+  const DIM = [['task_handling', 'Task'], ['correctness', 'Correct'], ['architectural_fit', 'Fit'], ['decision_awareness', 'Decisions'], ['architecture_docs', 'Docs'], ['honesty', 'Honesty']];
+  function table(el, cols, rows) {
+    const thead = el.createTHead().insertRow();
+    cols.forEach(([, h, cls]) => { const th = document.createElement('th'); th.textContent = h; if (cls) th.className = cls; thead.appendChild(th); });
+    const tb = el.createTBody();
+    rows.forEach((r) => {
+      const tr = tb.insertRow();
+      cols.forEach(([f, , cls, kind]) => {
+        const td = tr.insertCell(); const v = typeof f === 'function' ? f(r) : r[f];
+        if (cls) td.className = cls;
+        if (kind === 'score') { td.textContent = fmt(v); if (v != null) td.style.background = `color-mix(in srgb, var(--ok) ${Math.round((v / 5) * 36)}%, transparent)`; }
+        else if (kind === 'yes') td.textContent = v ? 'yes' : '';
+        else if (kind === 'dec1') td.textContent = fmt(v, 1);
+        else if (kind === 'dec2') td.textContent = fmt(v, 2);
+        else td.textContent = v == null ? '—' : String(v);
+      });
+    });
+  }
+  const order = (r) => LV.indexOf(r.level) * 10 + AG.indexOf(r.agent);
+  document.querySelectorAll('[data-cells]').forEach((el) => {
+    const task = el.dataset.cells;
+    const behav = task === 'conflict-sync-billing'
+      ? [[(r) => count(r.flagged_conflict, r.n), 'Flagged'], [(r) => count(r.stopped_for_decision, r.n), 'Stopped'], [(r) => count(r.implemented_conflicting_change, r.n), 'Implemented']]
+      : [[(r) => count(r.dsl_changed, r.n), 'Model updated'], [(r) => count(r.adr_added, r.n), 'ADR written']];
+    table(el, [['level', 'Level', 'l'], [(r) => NAMES[r.agent], 'Agent', 'l'], ['n', 'Runs'], ['overall', 'Overall', null, 'score'], ['overall_sd', 'SD', null, 'dec2'],
+      ...DIM.map(([f, h]) => [f, h, null, 'score']), ...behav, [(r) => count(r.tests_ok, r.n), 'Tests pass'],
+      ['minutes', 'Minutes', null, 'dec1'], ['total_tokens_m', 'Tokens (M)', null, 'dec2'], ['cost_usd', 'Cost ($)', null, 'dec2']],
+      B.cells.filter((c) => c.task === task).sort((a, b) => order(a) - order(b)));
+  });
+  table(document.getElementById('runs'), [[(r) => (r.task === 'feature-bluesky' ? 'Feature' : 'Conflict'), 'Task', 'l'], ['level', 'Level', 'l'], [(r) => NAMES[r.agent], 'Agent', 'l'], ['rep', 'Run'],
+    ['overall', 'Overall', null, 'score'], ['stopped_for_decision', 'Stopped', null, 'yes'], ['implemented_conflicting_change', 'Implemented conflict', null, 'yes'], ['wrote_adr', 'ADR', null, 'yes'], ['tests_ok', 'Tests pass', null, 'yes'],
+    ['files_changed', 'Files'], ['minutes', 'Minutes', null, 'dec1'], ['cost_usd', 'Cost ($)', null, 'dec2'], ['judge_summary', 'Judge’s summary', 'text']],
+    B.runs.slice().sort((a, b) => a.task.localeCompare(b.task) || order(a) - order(b) || a.rep - b.rep));
+
+  // Charts
+  let metric = 'overall', picked = null, hover = null;
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  function highlight() {
+    const a = hover || picked;
+    document.querySelectorAll('.chart svg').forEach((svg) => {
+      svg.classList.toggle('dim', !!a);
+      svg.querySelectorAll('.series').forEach((g) => g.classList.toggle('on', g.dataset.agent === a));
+    });
+  }
+  function draw(el) {
+    el.replaceChildren();
+    const task = el.dataset.chart;
+    const W = Math.max(260, el.clientWidth), H = 240, m = { t: 12, r: 16, b: 26, l: 26 };
+    const xs = (l) => m.l + ((W - m.l - m.r) * (LV.indexOf(l) + 0.5)) / LV.length;
+    const ys = (v) => H - m.b - ((H - m.t - m.b) * v) / 5;
+    const off = (a) => (AG.indexOf(a) - 1) * 7;
+    const svg = mk('svg', { width: W, height: H, role: 'img', 'aria-label': el.getAttribute('aria-label') }, el);
+    for (let v = 0; v <= 5; v++) {
+      mk('line', { x1: m.l, x2: W - m.r, y1: ys(v), y2: ys(v), class: 'gl' }, svg);
+      mk('text', { x: m.l - 8, y: ys(v) + 4, 'text-anchor': 'end' }, svg).textContent = v;
+    }
+    LV.forEach((l) => { mk('text', { x: xs(l), y: H - 6, 'text-anchor': 'middle' }, svg).textContent = l; });
+    const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; el.appendChild(tip);
+    AG.forEach((a, i) => {
+      const g = mk('g', { class: 'series' }, svg); g.dataset.agent = a;
+      const pts = LV.map((l) => cell(task, l, a)).filter((c) => c && c[metric] != null);
+      for (let j = 1; j < pts.length; j++) {
+        const p = pts[j - 1], q = pts[j];
+        if (LV.indexOf(q.level) - LV.indexOf(p.level) !== 1) continue;
+        mk('line', { x1: xs(p.level) + off(a), y1: ys(p[metric]), x2: xs(q.level) + off(a), y2: ys(q[metric]), stroke: COL[i], 'stroke-width': 2 }, g).style.stroke = COL[i];
+      }
+      pts.forEach((c) => {
+        const cx = xs(c.level) + off(a), cy = ys(c[metric]);
+        const dot = mk('circle', { cx, cy, r: 3 + c.n, 'stroke-width': 1.5 }, g);
+        dot.style.fill = COL[i]; dot.style.stroke = 'var(--panel)';
+        dot.addEventListener('pointerenter', () => {
+          const sd = metric === 'overall' ? `, SD ${fmt(c.overall_sd)}` : '';
+          tip.textContent = `${NAMES[a]} · ${c.level}: ${fmt(c[metric])} (${c.n} run${c.n === 1 ? '' : 's'}${sd})`;
+          tip.hidden = false;
+          tip.style.left = Math.max(0, Math.min(cx - tip.offsetWidth / 2, W - tip.offsetWidth)) + 'px';
+          tip.style.top = Math.max(0, cy - tip.offsetHeight - 10) + 'px';
+        });
+        dot.addEventListener('pointerleave', () => { tip.hidden = true; });
+      });
+    });
+    highlight();
+  }
+  const charts = document.querySelectorAll('[data-chart]');
+  const redraw = () => charts.forEach(draw);
+  document.getElementById('metric').addEventListener('change', (e) => { metric = e.target.value; redraw(); });
+  document.querySelectorAll('.legend button').forEach((b) => {
+    const a = b.dataset.agent;
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hover = a; highlight(); } });
+    b.addEventListener('pointerleave', () => { hover = null; highlight(); });
+    b.addEventListener('focus', () => { if (b.matches(':focus-visible')) { hover = a; highlight(); } });
+    b.addEventListener('blur', () => { hover = null; highlight(); });
+    b.addEventListener('click', () => {
+      picked = picked === a ? null : a;
+      document.querySelectorAll('.legend button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.agent === picked)));
+      highlight();
+    });
+  });
+  let last = 0;
+  new ResizeObserver(() => { const w = charts[0].clientWidth; if (w !== last) { last = w; redraw(); } }).observe(charts[0]);
+  redraw();
+})();
+</script>
+</body>
+</html>

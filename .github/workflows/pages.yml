@@ -2,7 +2,7 @@ name: pages
 
 # Builds two static sites and deploys them together, as one GitHub Pages artifact:
 # the Structurizr site (C4 views) at the root and the adrmap site (ADRs) under
-# /adr/. See README.md, "How the CI works".
+# /adr/, plus the agent benchmark results under /benchmark/. See README.md, "How the CI works".
 
 on:
   push:
@@ -66,6 +66,12 @@ jobs:
           # main/decisions/ page. Send old links to the adrmap site instead.
           printf '<!doctype html>\n<meta http-equiv="refresh" content="0; url=%s/adr/">\n<a href="%s/adr/">Architecture decisions</a>\n' \
             "$BASE_PATH" "$BASE_PATH" > "$SITE_DIR/main/decisions/index.html"
+
+      - name: Add the agent benchmark results
+        run: |
+          # A static page and its data (benchmark/site/, see benchmark/README.md).
+          mkdir -p "$SITE_DIR/benchmark"
+          cp benchmark/site/index.html benchmark/site/data.js "$SITE_DIR/benchmark/"
 
       - uses: actions/upload-pages-artifact@v3
         with:
