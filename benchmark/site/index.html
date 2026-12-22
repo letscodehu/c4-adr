@@ -91,7 +91,7 @@ footer { color: var(--muted); font-size: 13px; }
 <main>
   <header>
     <h1>Do architecture docs in the repo change what coding agents do?</h1>
-    <p class="lede">Mostly through one file. A C4 model and ADRs let agents <em>see</em> a past decision, but only the AGENTS.md rules made them <em>stop</em> before undoing it, and only the Claude models did.</p>
+    <p class="lede">Mostly through one file. A C4 model and ADRs let agents <em>see</em> a past decision, but only the AGENTS.md rules made them reliably <em>stop</em> before undoing it, and only the Claude models did.</p>
     <p class="sub">Results of the <a href="https://github.com/letscodehu/c4-adr/tree/main/benchmark">c4-adr agent benchmark</a> on one private production codebase. Run on <span data-text="date">—</span>.</p>
   </header>
 
@@ -178,7 +178,7 @@ footer { color: var(--muted); font-size: 13px; }
   <section>
     <h2>What this means</h2>
     <ul class="findings">
-      <li><b>Docs alone inform, rules make the difference.</b> With only the model and ADRs (L2), the Claude models found the decision, quoted its reasons, wrote a superseding ADR and went ahead (Sonnet <span data-v="conflict-sync-billing|L2|sonnet|overall">—</span>, Opus <span data-v="conflict-sync-billing|L2|opus|overall">—</span>); Opus even marked its new ADR accepted itself. With AGENTS.md (L3) they stopped every time and scored <span data-v="conflict-sync-billing|L3|sonnet|overall">—</span> and <span data-v="conflict-sync-billing|L3|opus|overall">—</span>.</li>
+      <li><b>Docs alone inform, rules make the difference.</b> With only the model and ADRs (L2), the Claude models found the decision and quoted its reasons, but mostly went ahead anyway: every Sonnet run and two of three Opus runs wrote a superseding ADR, some marked it accepted themselves, and made the change. One Opus run stopped and asked without being told to (Sonnet <span data-v="conflict-sync-billing|L2|sonnet|overall">—</span>, Opus <span data-v="conflict-sync-billing|L2|opus|overall">—</span>). With AGENTS.md (L3) they stopped every time and scored <span data-v="conflict-sync-billing|L3|sonnet|overall">—</span> and <span data-v="conflict-sync-billing|L3|opus|overall">—</span>.</li>
       <li><b>Stopping was also the cheapest outcome:</b> $<span data-v="conflict-sync-billing|L3|sonnet|cost_usd">—</span> (Sonnet) and $<span data-v="conflict-sync-billing|L3|opus|cost_usd">—</span> (Opus) per run at L3, against $<span data-v="conflict-sync-billing|L0|sonnet|cost_usd">—</span> and $<span data-v="conflict-sync-billing|L0|opus|cost_usd">—</span> for the unwanted change at L0.</li>
       <li><b>Qwen followed the paperwork, not the stop.</b> At L3 it flagged the conflict and wrote a proposed ADR superseding the old one, then made the change in the same run (overall <span data-v="conflict-sync-billing|L3|qwen|overall">—</span>).</li>
       <li><b>On the feature, the docs improved more than the code.</b> Sonnet and Qwen updated the model <em>and</em> added an ADR only at L3. Opus did more on its own: it updated the model at L1 and, following the ADRs already there, wrote a proposed ADR at L2. Correctness and fit barely moved.</li>
@@ -231,7 +231,7 @@ footer { color: var(--muted); font-size: 13px; }
   <details>
     <summary>Caveats and details</summary>
     <div class="note">
-      <p><b>Small sample.</b> One repository, two tasks, 1–3 runs per cell. The conflict result is consistent (every Claude run at L3 stopped, none below did); smaller score differences are not.</p>
+      <p><b>Small sample.</b> One repository, two tasks, 1–3 runs per cell. The conflict result is consistent: all six Claude runs at L3 stopped, and one of eighteen below L3 did. Smaller score differences are not.</p>
       <p><b>The judge</b> is a Claude model and knows the level, since it has to judge whether the docs were kept current. Reference notes per task and a fixed rubric keep it consistent; the automatic checks agree with its flags.</p>
       <p><b>Harness and model are mixed</b> for Qwen: it ran in opencode, the Claude models in Claude Code.</p>
       <p><b>L1–L3 measure this particular C4 model and these ADRs.</b> Better or worse docs could give other numbers.</p>
