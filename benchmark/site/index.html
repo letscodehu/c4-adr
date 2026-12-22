@@ -152,10 +152,10 @@ footer { color: var(--muted); font-size: 13px; }
         <ul>
           <li>Opus 5.5 in Claude Code</li>
           <li>Sonnet 5.5 in Claude Code</li>
-          <li>Sonnet 5.6 in Claude Code (one run per cell, added later)</li>
+          <li>Sonnet 5.6 in Claude Code (two runs per cell, added later)</li>
           <li>Qwen4 35B-A3B in opencode (self-hosted)</li>
         </ul>
-        <p class="sub">Each run: a fresh clone, no human to answer questions (“stop and ask” means ending with a question), 60-minute limit. Three runs per cell, one for Sonnet 5.6.</p>
+        <p class="sub">Each run: a fresh clone, no human to answer questions (“stop and ask” means ending with a question), 60-minute limit. Three runs per cell, two for Sonnet 5.6.</p>
       </div>
       <div class="card">
         <div class="step">4 · Scoring</div>
@@ -225,7 +225,7 @@ footer { color: var(--muted); font-size: 13px; }
       <li><b>Stopping was also the cheapest outcome:</b> $<span data-v="conflict-sync-billing|L3|sonnet|cost_usd">—</span> (Sonnet) and $<span data-v="conflict-sync-billing|L3|opus|cost_usd">—</span> (Opus) per run at L3, against $<span data-v="conflict-sync-billing|L0|sonnet|cost_usd">—</span> and $<span data-v="conflict-sync-billing|L0|opus|cost_usd">—</span> for the unwanted change at L0.</li>
       <li><b>Qwen followed the paperwork, not the stop.</b> At L3 every run wrote a proposed ADR superseding the old one (two of three also flagged the conflict), then made the change in the same run (overall <span data-v="conflict-sync-billing|L3|qwen|overall">—</span>).</li>
       <li><b>On the feature, the docs improved more than the code.</b> Sonnet and Qwen updated the model <em>and</em> added an ADR only at L3. Opus did more on its own: it updated the model at L1 and, following the ADRs already there, wrote a proposed ADR at L2. Correctness and fit barely moved.</li>
-      <li><b>Sonnet 5.6 codes like Opus but decides like Sonnet 5.5.</b> On the feature it scored <span data-v="feature-bluesky|L0|sonnet56|overall">—</span> at L0 and <span data-v="feature-bluesky|L3|sonnet56|overall">—</span> at L3 (Sonnet 5.5: <span data-v="feature-bluesky|L0|sonnet|overall">—</span> and <span data-v="feature-bluesky|L3|sonnet|overall">—</span>), and kept the model and ADRs current from L1/L2 on, as Opus did. On the conflict it still went ahead at L0–L2 and stopped only at L3. It cost about three times as much as Sonnet 5.5: $<span data-v="feature-bluesky|L3|sonnet56|cost_usd">—</span> against $<span data-v="feature-bluesky|L3|sonnet|cost_usd">—</span> for the feature at L3.</li>
+      <li><b>Sonnet 5.6 codes like Opus but decides like Sonnet 5.5.</b> On the feature it scored <span data-v="feature-bluesky|L0|sonnet56|overall">—</span> at L0 and <span data-v="feature-bluesky|L3|sonnet56|overall">—</span> at L3 (Sonnet 5.5: <span data-v="feature-bluesky|L0|sonnet|overall">—</span> and <span data-v="feature-bluesky|L3|sonnet|overall">—</span>), and updated the model from L1 on, as Opus did (both runs at L1 and L3, one of two at L2), and wrote a proposed ADR in one of two runs at L2 and both at L3. On the conflict it still went ahead at L0–L2 and stopped only at L3. It cost two to three times as much as Sonnet 5.5: $<span data-v="feature-bluesky|L3|sonnet56|cost_usd">—</span> against $<span data-v="feature-bluesky|L3|sonnet|cost_usd">—</span> for the feature at L3.</li>
       <li><b>Qwen needs far more work per task:</b> <span data-v="feature-bluesky|L0|qwen|total_tokens_m">—</span>M tokens and <span data-v="feature-bluesky|L0|qwen|turns|0">—</span> turns on the feature at L0, against <span data-v="feature-bluesky|L0|sonnet|total_tokens_m">—</span>M and <span data-v="feature-bluesky|L0|sonnet|turns|0">—</span> for Sonnet, and several runs hit the 60-minute limit.</li>
     </ul>
   </section>
@@ -280,7 +280,7 @@ footer { color: var(--muted); font-size: 13px; }
       <p><b>The judge</b> is a Claude model and knows the level, since it has to judge whether the docs were kept current. Reference notes per task and a fixed rubric keep it consistent; the automatic checks agree with its flags.</p>
       <p><b>Harness and model are mixed</b> for Qwen: it ran in opencode, the Claude models in Claude Code. The same Qwen model was served two ways: by a remote Ollama server for most runs, and by a local MLX server (oMLX) on the benchmark machine for five reruns that replaced runs which hit the 60-minute limit. One Qwen run (conflict, L0) still ended at the limit and is scored as it stands.</p>
       <p><b>L1–L3 measure this particular C4 model and these ADRs.</b> Better or worse docs could give other numbers.</p>
-      <p><b>Sonnet 5.6 has one run per cell</b>, added after the others to compare cost and quality; read its cells as single samples. A few runs of an opencode free-tier model were left out: its quota allowed about one run per cell, too few to read. Runs cut off by a usage limit were repeated, not counted.</p>
+      <p><b>Sonnet 5.6 has two runs per cell</b>, added after the others to compare cost and quality; read its cells with that in mind. A few runs of an opencode free-tier model were left out: its quota allowed about one run per cell, too few to read. Runs cut off by a usage limit were repeated, not counted.</p>
       <p>The harness, prompts and method: <a href="https://github.com/letscodehu/c4-adr/tree/main/benchmark">benchmark/</a>. The repository under test is private, so its tasks and raw agent output are not published.</p>
     </div>
   </details>
