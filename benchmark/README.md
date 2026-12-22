@@ -60,12 +60,13 @@ so if you do not (fully) do the task.
 
 ### Agents
 
-An agent is a harness and a model. Two harnesses are supported:
+An agent is a harness and a model. Three harnesses are supported:
 
 | Kind | Command | Notes |
 | --- | --- | --- |
 | `claude` | `claude -p --model <model>` | Cost and tokens from the CLI's JSON output. |
 | `opencode` | `opencode run -m <provider/model>` | Tokens from the JSON event stream; any provider opencode supports, including self-hosted models. |
+| `agy` | `agy -p --model <model>` | Google's Antigravity CLI (Gemini models). Tokens and turns from its JSON output; no cost. Reads `AGENTS.md`. |
 
 Isolation: every attempt runs in its own fresh clone of its level branch, outside any
 other repository, with permissions bypassed. Claude Code loads only project settings
