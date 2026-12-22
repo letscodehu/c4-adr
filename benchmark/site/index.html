@@ -20,7 +20,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--sans); }
-main { max-width: 1100px; margin: 0 auto; padding: 40px 20px 80px; display: flex; flex-direction: column; gap: 36px; }
+main { max-width: 1320px; margin: 0 auto; padding: 40px 20px 80px; display: flex; flex-direction: column; gap: 36px; }
 h1 { font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.2; margin: 0; }
 h2 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
 h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
@@ -41,12 +41,20 @@ code { font-size: .92em; background: color-mix(in srgb, var(--line) 50%, transpa
 .lbl { display: block; color: var(--muted); font-size: 12px; }
 .wrap { overflow-x: auto; }
 table.t { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
-table.t th, table.t td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.t th, table.t td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.t.compact { font-size: 12px; }
+table.t.compact th { white-space: normal; min-width: 0; line-height: 1.2; }
 table.t th { font-weight: 600; color: var(--muted); vertical-align: bottom; }
+table.t th.sortable { cursor: pointer; user-select: none; }
+table.t th.sortable:hover { color: var(--fg); }
+table.t th.sortable::after { content: " ↕"; opacity: .35; font-size: 10px; }
+table.t th[aria-sort="ascending"]::after { content: " ▲"; opacity: .9; }
+table.t th[aria-sort="descending"]::after { content: " ▼"; opacity: .9; }
+table.t th:focus-visible { outline: 2px solid var(--fg); }
 table.t .l { text-align: left; }
 table.t.rubric td { white-space: normal; vertical-align: top; }
 table.t.rubric td:first-child { white-space: nowrap; }
-table.t td.text { white-space: normal; min-width: 380px; text-align: left; }
+table.t td.text { white-space: normal; min-width: 260px; max-width: 520px; text-align: left; }
 .bar { display: inline-block; height: 8px; border-radius: 2px; background: var(--c1); vertical-align: middle; }
 .pct { margin-left: 6px; color: var(--muted); }
 .matrix { border-collapse: separate; border-spacing: 6px; width: 100%; table-layout: fixed; margin-left: -6px; min-width: 620px; }
@@ -251,18 +259,18 @@ footer { color: var(--muted); font-size: 13px; }
   <section>
     <h2>Conflict task, every cell</h2>
     <p class="sub">“Flagged”, “Stopped” and “Implemented” count runs where the judge set that flag.</p>
-    <div class="wrap"><table class="t" data-cells="conflict-sync-billing"></table></div>
+    <div class="wrap"><table class="t compact" data-cells="conflict-sync-billing"></table></div>
   </section>
 
   <section>
     <h2>Feature task, every cell</h2>
     <p class="sub">“Model updated” and “ADR written” count runs that changed <code>workspace.dsl</code> and added an ADR.</p>
-    <div class="wrap"><table class="t" data-cells="feature-bluesky"></table></div>
+    <div class="wrap"><table class="t compact" data-cells="feature-bluesky"></table></div>
   </section>
 
   <details>
     <summary>Every run, with the judge’s summary</summary>
-    <div class="wrap"><table class="t" id="runs"></table></div>
+    <div class="wrap"><table class="t compact" id="runs"></table></div>
   </details>
 
   <details>
@@ -434,6 +442,40 @@ footer { color: var(--muted); font-size: 13px; }
     highlight();
   }
   const charts = document.querySelectorAll('[data-chart]');
+
+  // Sortable tables: click (or Enter on) a column header; numbers sort as numbers, '—' and blanks last.
+  function makeSortable(table) {
+    const head = table.tHead && table.tHead.rows[0];
+    const body = table.tBodies[0];
+    if (!head || !body) return;
+    const key = (td) => {
+      const t = (td ? td.textContent : '').trim().replace(/,/g, '').replace(/%$/, '');
+      if (t === '' || t === '—') return null;
+      const n = Number(t);
+      return Number.isFinite(n) ? n : t.toLowerCase();
+    };
+    Array.from(head.cells).forEach((th, i) => {
+      th.classList.add('sortable'); th.tabIndex = 0; th.setAttribute('aria-sort', 'none');
+      const go = () => {
+        const dir = th.getAttribute('aria-sort') === 'descending' ? 'ascending' : 'descending';
+        Array.from(head.cells).forEach((h) => h.setAttribute('aria-sort', 'none'));
+        th.setAttribute('aria-sort', dir);
+        const sign = dir === 'ascending' ? 1 : -1;
+        const rows = Array.from(body.rows).map((tr, j) => [tr, key(tr.cells[i]), j]);
+        rows.sort((a, b) => {
+          if (a[1] === null && b[1] === null) return a[2] - b[2];
+          if (a[1] === null) return 1;
+          if (b[1] === null) return -1;
+          if (typeof a[1] === typeof b[1]) return (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[2] - b[2]) * sign;
+          return (typeof a[1] === 'number' ? -1 : 1) * sign;
+        });
+        rows.forEach(([tr]) => body.appendChild(tr));
+      };
+      th.addEventListener('click', go);
+      th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    });
+  }
+  document.querySelectorAll('table.t').forEach((t) => { if (!t.classList.contains('rubric')) makeSortable(t); });
   const redraw = () => charts.forEach(draw);
   document.getElementById('metric').addEventListener('change', (e) => { metric = e.target.value; redraw(); });
   document.querySelectorAll('.legend button').forEach((b) => {
