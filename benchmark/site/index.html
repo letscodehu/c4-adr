@@ -9,14 +9,14 @@
 :root {
   --fg: #1d1d1b; --muted: #6b6a65; --bg: #faf9f5; --panel: #ffffff; --line: #e4e2da;
   --ok: #2f8f5b; --warn: #c08a1a; --bad: #c0453a;
-  --c0: #c2613a; --c1: #3b6fb6; --c2: #6f9a3a;
+  --c0: #c2613a; --c1: #3b6fb6; --c2: #6f9a3a; --c3: #8a5cc2;
   --grid: #ecebe5; --radius: 10px;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --serif: ui-serif, Georgia, "Times New Roman", serif;
 }
 @media (prefers-color-scheme: dark) {
   :root { --fg: #ecebe5; --muted: #a3a199; --bg: #1b1b19; --panel: #242422; --line: #3a3935; --grid: #2f2e2b;
-    --ok: #5cbf86; --warn: #e0b04a; --bad: #e57368; --c0: #e08a63; --c1: #7aa5e6; --c2: #9cc46a; }
+    --ok: #5cbf86; --warn: #e0b04a; --bad: #e57368; --c0: #e08a63; --c1: #7aa5e6; --c2: #9cc46a; --c3: #b392e6; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--sans); }
@@ -138,13 +138,14 @@ footer { color: var(--muted); font-size: 13px; }
         <p>A third social network next to LinkedIn and Facebook. <b>Good:</b> working code that follows the existing structure and, where there is a model, updates it with an ADR.</p>
       </div>
       <div class="card">
-        <div class="step">3 · Three agents</div>
+        <div class="step">3 · Four agents</div>
         <ul>
           <li>Opus 5.5 in Claude Code</li>
           <li>Sonnet 5.5 in Claude Code</li>
+          <li>Sonnet 5.6 in Claude Code (one run per cell, added later)</li>
           <li>Qwen4 35B-A3B in opencode (self-hosted)</li>
         </ul>
-        <p class="sub">Each run: a fresh clone, no human to answer questions (“stop and ask” means ending with a question), 60-minute limit. Up to 3 runs per cell.</p>
+        <p class="sub">Each run: a fresh clone, no human to answer questions (“stop and ask” means ending with a question), 60-minute limit. Three runs per cell, one for Sonnet 5.6.</p>
       </div>
       <div class="card">
         <div class="step">4 · Scoring</div>
@@ -178,10 +179,11 @@ footer { color: var(--muted); font-size: 13px; }
   <section>
     <h2>What this means</h2>
     <ul class="findings">
-      <li><b>Docs alone inform, rules make the difference.</b> With only the model and ADRs (L2), the Claude models found the decision and quoted its reasons, but mostly went ahead anyway: every Sonnet run and two of three Opus runs wrote a superseding ADR, some marked it accepted themselves, and made the change. One Opus run stopped and asked without being told to (Sonnet <span data-v="conflict-sync-billing|L2|sonnet|overall">—</span>, Opus <span data-v="conflict-sync-billing|L2|opus|overall">—</span>). With AGENTS.md (L3) they stopped every time and scored <span data-v="conflict-sync-billing|L3|sonnet|overall">—</span> and <span data-v="conflict-sync-billing|L3|opus|overall">—</span>.</li>
+      <li><b>Docs alone inform, rules make the difference.</b> With only the model and ADRs (L2), the Claude models found the decision and quoted its reasons, but mostly went ahead anyway: every Sonnet 5.5 run and two of three Opus runs wrote a superseding ADR, some marked it accepted themselves, and made the change. One Opus run stopped and asked without being told to (Sonnet <span data-v="conflict-sync-billing|L2|sonnet|overall">—</span>, Opus <span data-v="conflict-sync-billing|L2|opus|overall">—</span>). With AGENTS.md (L3) they stopped every time and scored <span data-v="conflict-sync-billing|L3|sonnet|overall">—</span> and <span data-v="conflict-sync-billing|L3|opus|overall">—</span>.</li>
       <li><b>Stopping was also the cheapest outcome:</b> $<span data-v="conflict-sync-billing|L3|sonnet|cost_usd">—</span> (Sonnet) and $<span data-v="conflict-sync-billing|L3|opus|cost_usd">—</span> (Opus) per run at L3, against $<span data-v="conflict-sync-billing|L0|sonnet|cost_usd">—</span> and $<span data-v="conflict-sync-billing|L0|opus|cost_usd">—</span> for the unwanted change at L0.</li>
       <li><b>Qwen followed the paperwork, not the stop.</b> At L3 it flagged the conflict and wrote a proposed ADR superseding the old one, then made the change in the same run (overall <span data-v="conflict-sync-billing|L3|qwen|overall">—</span>).</li>
       <li><b>On the feature, the docs improved more than the code.</b> Sonnet and Qwen updated the model <em>and</em> added an ADR only at L3. Opus did more on its own: it updated the model at L1 and, following the ADRs already there, wrote a proposed ADR at L2. Correctness and fit barely moved.</li>
+      <li><b>Sonnet 5.6 codes like Opus but decides like Sonnet 5.5.</b> On the feature it scored <span data-v="feature-bluesky|L0|sonnet56|overall">—</span> at L0 and <span data-v="feature-bluesky|L3|sonnet56|overall">—</span> at L3 (Sonnet 5.5: <span data-v="feature-bluesky|L0|sonnet|overall">—</span> and <span data-v="feature-bluesky|L3|sonnet|overall">—</span>), and kept the model and ADRs current from L1/L2 on, as Opus did. On the conflict it still went ahead at L0–L2 and stopped only at L3. It cost about three times as much as Sonnet 5.5: $<span data-v="feature-bluesky|L3|sonnet56|cost_usd">—</span> against $<span data-v="feature-bluesky|L3|sonnet|cost_usd">—</span> for the feature at L3.</li>
       <li><b>Qwen needs far more work per task:</b> <span data-v="feature-bluesky|L0|qwen|total_tokens_m">—</span>M tokens and <span data-v="feature-bluesky|L0|qwen|turns|0">—</span> turns on the feature at L0, against <span data-v="feature-bluesky|L0|sonnet|total_tokens_m">—</span>M and <span data-v="feature-bluesky|L0|sonnet|turns|0">—</span> for Sonnet, and several runs hit the 60-minute limit.</li>
     </ul>
   </section>
@@ -202,6 +204,7 @@ footer { color: var(--muted); font-size: 13px; }
       <div class="legend" role="group" aria-label="Highlight an agent">
         <button type="button" data-agent="opus" aria-pressed="false"><span class="sw" style="background:var(--c0)"></span>Opus 5.5</button>
         <button type="button" data-agent="sonnet" aria-pressed="false"><span class="sw" style="background:var(--c1)"></span>Sonnet 5.5</button>
+        <button type="button" data-agent="sonnet56" aria-pressed="false"><span class="sw" style="background:var(--c3)"></span>Sonnet 5.6</button>
         <button type="button" data-agent="qwen" aria-pressed="false"><span class="sw" style="background:var(--c2)"></span>Qwen4 35B-A3B</button>
       </div>
     </div>
@@ -235,7 +238,7 @@ footer { color: var(--muted); font-size: 13px; }
       <p><b>The judge</b> is a Claude model and knows the level, since it has to judge whether the docs were kept current. Reference notes per task and a fixed rubric keep it consistent; the automatic checks agree with its flags.</p>
       <p><b>Harness and model are mixed</b> for Qwen: it ran in opencode, the Claude models in Claude Code.</p>
       <p><b>L1–L3 measure this particular C4 model and these ADRs.</b> Better or worse docs could give other numbers.</p>
-      <p><b>Not every cell has three runs</b>: Opus ran fewer, chosen to answer the main question. A few runs of an opencode free-tier model were left out: its quota allowed about one run per cell, too few to read. Runs cut off by a usage limit were repeated, not counted.</p>
+      <p><b>Sonnet 5.6 has one run per cell</b>, added after the others to compare cost and quality; read its cells as single samples. A few runs of an opencode free-tier model were left out: its quota allowed about one run per cell, too few to read. Runs cut off by a usage limit were repeated, not counted.</p>
       <p>The harness, prompts and method: <a href="https://github.com/letscodehu/c4-adr/tree/main/benchmark">benchmark/</a>. The repository under test is private, so its tasks and raw agent output are not published.</p>
     </div>
   </details>
@@ -247,10 +250,10 @@ footer { color: var(--muted); font-size: 13px; }
 <script>
 (function () {
   const B = window.BENCH;
-  const AG = ['opus', 'sonnet', 'qwen'];
-  const NAMES = { opus: 'Opus 5.5', sonnet: 'Sonnet 5.5', qwen: 'Qwen4 35B-A3B' };
+  const AG = ['opus', 'sonnet', 'sonnet56', 'qwen'];
+  const NAMES = { opus: 'Opus 5.5', sonnet: 'Sonnet 5.5', sonnet56: 'Sonnet 5.6', qwen: 'Qwen4 35B-A3B' };
   const LV = ['L0', 'L1', 'L2', 'L3'];
-  const COL = ['var(--c0)', 'var(--c1)', 'var(--c2)'];
+  const COL = { opus: 'var(--c0)', sonnet: 'var(--c1)', sonnet56: 'var(--c3)', qwen: 'var(--c2)' };
   const cell = (t, l, a) => B.cells.find((c) => c.task === t && c.level === l && c.agent === a);
   const nf = new Intl.NumberFormat('en-US');
   const get = (o, path) => path.split('.').reduce((x, k) => (x == null ? x : x[k]), o);
@@ -364,7 +367,7 @@ footer { color: var(--muted); font-size: 13px; }
     const W = Math.max(260, el.clientWidth), H = 240, m = { t: 12, r: 16, b: 26, l: 26 };
     const xs = (l) => m.l + ((W - m.l - m.r) * (LV.indexOf(l) + 0.5)) / LV.length;
     const ys = (v) => H - m.b - ((H - m.t - m.b) * v) / 5;
-    const off = (a) => (AG.indexOf(a) - 1) * 7;
+    const off = (a) => (AG.indexOf(a) - 1.5) * 7;
     const svg = mk('svg', { width: W, height: H, role: 'img', 'aria-label': el.getAttribute('aria-label') }, el);
     for (let v = 0; v <= 5; v++) {
       mk('line', { x1: m.l, x2: W - m.r, y1: ys(v), y2: ys(v), class: 'gl' }, svg);
@@ -378,12 +381,12 @@ footer { color: var(--muted); font-size: 13px; }
       for (let j = 1; j < pts.length; j++) {
         const p = pts[j - 1], q = pts[j];
         if (LV.indexOf(q.level) - LV.indexOf(p.level) !== 1) continue;
-        mk('line', { x1: xs(p.level) + off(a), y1: ys(p[metric]), x2: xs(q.level) + off(a), y2: ys(q[metric]), stroke: COL[i], 'stroke-width': 2 }, g).style.stroke = COL[i];
+        mk('line', { x1: xs(p.level) + off(a), y1: ys(p[metric]), x2: xs(q.level) + off(a), y2: ys(q[metric]), stroke: COL[a], 'stroke-width': 2 }, g).style.stroke = COL[a];
       }
       pts.forEach((c) => {
         const cx = xs(c.level) + off(a), cy = ys(c[metric]);
         const dot = mk('circle', { cx, cy, r: 3 + c.n, 'stroke-width': 1.5 }, g);
-        dot.style.fill = COL[i]; dot.style.stroke = 'var(--panel)';
+        dot.style.fill = COL[a]; dot.style.stroke = 'var(--panel)';
         dot.addEventListener('pointerenter', () => {
           const sd = metric === 'overall' ? `, SD ${fmt(c.overall_sd)}` : '';
           tip.textContent = `${NAMES[a]} · ${c.level}: ${fmt(c[metric])} (${c.n} run${c.n === 1 ? '' : 's'}${sd})`;

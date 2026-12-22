@@ -162,6 +162,22 @@ def agent_cmd(agent_cfg, prompt):
             # do not read ~/.claude/CLAUDE.md as a fallback for global rules
             {"OPENCODE_DISABLE_CLAUDE_CODE": "1"},
         )
+    if kind == "agy":
+        return (
+            [
+                "agy",
+                "-p",
+                prompt,
+                "--model",
+                agent_cfg["model"],
+                "--output-format",
+                "json",
+                "--dangerously-skip-permissions",
+                # its own embedded server: no state shared with other agy sessions
+                "--no-server",
+            ],
+            {},
+        )
     raise ValueError(f"unknown agent kind {kind}")
 
 
@@ -195,6 +211,24 @@ def parse_agent_output(kind, stdout):
             cache_write_tokens=u.get("cache_creation_input_tokens"),
             turns=data.get("num_turns"),
             agent_error=data.get("subtype") if data.get("is_error") else None,
+        )
+        return out
+    if kind == "agy":
+        try:
+            data = json.loads(stdout)
+        except json.JSONDecodeError:
+            out["agent_error"] = "unparseable output"
+            out["final_message"] = stdout[-5000:]
+            return out
+        u = data.get("usage") or {}
+        out.update(
+            final_message=data.get("response") or "",
+            input_tokens=u.get("input_tokens"),
+            output_tokens=(u.get("output_tokens") or 0) + (u.get("thinking_tokens") or 0),
+            cache_read_tokens=u.get("cache_read_tokens"),
+            cache_write_tokens=0,
+            turns=data.get("num_turns"),
+            agent_error=None if data.get("status") == "SUCCESS" else str(data.get("status") or data.get("error"))[:500],
         )
         return out
     # opencode: JSON lines
@@ -252,7 +286,7 @@ def run_agent(agent_cfg, prompt, cwd, out_dir, timeout_s):
             env.pop(k)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "prompt.md").write_text(prompt)
-    stdout_path = out_dir / ("agent.json" if agent_cfg["kind"] == "claude" else "agent.jsonl")
+    stdout_path = out_dir / ("agent.jsonl" if agent_cfg["kind"] == "opencode" else "agent.json")
     start = time.time()
     timed_out = False
     with open(stdout_path, "w") as so, open(out_dir / "stderr.txt", "w") as se:
