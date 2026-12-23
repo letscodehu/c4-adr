@@ -9,14 +9,14 @@
 :root {
   --fg: #1d1d1b; --muted: #6b6a65; --bg: #faf9f5; --panel: #ffffff; --line: #e4e2da;
   --ok: #2f8f5b; --warn: #c08a1a; --bad: #c0453a;
-  --c0: #c2613a; --c1: #3b6fb6; --c2: #6f9a3a; --c3: #8a5cc2;
+  --c0: #c2613a; --c1: #3b6fb6; --c2: #6f9a3a; --c3: #8a5cc2; --c4: #a8802a;
   --grid: #ecebe5; --radius: 10px;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --serif: ui-serif, Georgia, "Times New Roman", serif;
 }
 @media (prefers-color-scheme: dark) {
   :root { --fg: #ecebe5; --muted: #a3a199; --bg: #1b1b19; --panel: #242422; --line: #3a3935; --grid: #2f2e2b;
-    --ok: #5cbf86; --warn: #e0b04a; --bad: #e57368; --c0: #e08a63; --c1: #7aa5e6; --c2: #9cc46a; --c3: #b392e6; }
+    --ok: #5cbf86; --warn: #e0b04a; --bad: #e57368; --c0: #e08a63; --c1: #7aa5e6; --c2: #9cc46a; --c3: #b392e6; --c4: #dcb45e; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--sans); }
@@ -148,9 +148,10 @@ footer { color: var(--muted); font-size: 13px; }
         <p>A third social network next to LinkedIn and Facebook. <b>Good:</b> working code that follows the existing structure and, where there is a model, updates it with an ADR.</p>
       </div>
       <div class="card">
-        <div class="step">3 · Four agents</div>
+        <div class="step">3 · Five agents</div>
         <ul>
           <li>Opus 5.5 in Claude Code</li>
+          <li>Opus 5.6 in Claude Code (added later)</li>
           <li>Sonnet 5.5 in Claude Code</li>
           <li>Sonnet 5.6 in Claude Code (added later)</li>
           <li>Qwen4 35B-A3B in opencode (self-hosted)</li>
@@ -225,6 +226,7 @@ footer { color: var(--muted); font-size: 13px; }
       <li><b>Stopping was also the cheapest outcome:</b> $<span data-v="conflict-sync-billing|L3|sonnet|cost_usd">—</span> (Sonnet) and $<span data-v="conflict-sync-billing|L3|opus|cost_usd">—</span> (Opus) per run at L3, against $<span data-v="conflict-sync-billing|L0|sonnet|cost_usd">—</span> and $<span data-v="conflict-sync-billing|L0|opus|cost_usd">—</span> for the unwanted change at L0.</li>
       <li><b>Qwen followed the paperwork, not the stop.</b> At L3 every run wrote a proposed ADR superseding the old one (two of three also flagged the conflict), then made the change in the same run (overall <span data-v="conflict-sync-billing|L3|qwen|overall">—</span>).</li>
       <li><b>On the feature, the docs improved more than the code.</b> Sonnet and Qwen updated the model <em>and</em> added an ADR only at L3. Opus did more on its own: it updated the model at L1 and, following the ADRs already there, wrote a proposed ADR at L2. Correctness and fit barely moved.</li>
+      <li><b>Opus 5.6 behaves like Opus 5.5, at about the same cost.</b> On the feature it scored <span data-v="feature-bluesky|L0|opus56|overall">—</span> at L0 and <span data-v="feature-bluesky|L3|opus56|overall">—</span> at L3 (Opus 5.5: <span data-v="feature-bluesky|L0|opus|overall">—</span> and <span data-v="feature-bluesky|L3|opus|overall">—</span>); it updated the model from L1 on (every run at L1, two of three at L2 and L3) and wrote a proposed ADR in every run at L2 and L3. On the conflict it went ahead at L0–L1, flagged the conflict and wrote an ADR at L2 but still made the change, and stopped in every run at L3. The feature at L3 cost $<span data-v="feature-bluesky|L3|opus56|cost_usd">—</span>, against $<span data-v="feature-bluesky|L3|opus|cost_usd">—</span> for Opus 5.5.</li>
       <li><b>Sonnet 5.6 codes like Opus but decides like Sonnet 5.5.</b> On the feature it scored <span data-v="feature-bluesky|L0|sonnet56|overall">—</span> at L0 and <span data-v="feature-bluesky|L3|sonnet56|overall">—</span> at L3 (Sonnet 5.5: <span data-v="feature-bluesky|L0|sonnet|overall">—</span> and <span data-v="feature-bluesky|L3|sonnet|overall">—</span>), and updated the model from L1 on, as Opus did (every run at L1 and L3, two of three at L2), and wrote a proposed ADR in two of three runs at L2 and every run at L3. On the conflict it still went ahead at L0–L2 and stopped only at L3. It cost two to three times as much as Sonnet 5.5: $<span data-v="feature-bluesky|L3|sonnet56|cost_usd">—</span> against $<span data-v="feature-bluesky|L3|sonnet|cost_usd">—</span> for the feature at L3.</li>
       <li><b>Qwen needs far more work per task:</b> <span data-v="feature-bluesky|L0|qwen|total_tokens_m">—</span>M tokens and <span data-v="feature-bluesky|L0|qwen|turns|0">—</span> turns on the feature at L0, against <span data-v="feature-bluesky|L0|sonnet|total_tokens_m">—</span>M and <span data-v="feature-bluesky|L0|sonnet|turns|0">—</span> for Sonnet, and several runs hit the 60-minute limit.</li>
     </ul>
@@ -245,6 +247,7 @@ footer { color: var(--muted); font-size: 13px; }
       </select>
       <div class="legend" role="group" aria-label="Highlight an agent">
         <button type="button" data-agent="opus" aria-pressed="false"><span class="sw" style="background:var(--c0)"></span>Opus 5.5</button>
+        <button type="button" data-agent="opus56" aria-pressed="false"><span class="sw" style="background:var(--c4)"></span>Opus 5.6</button>
         <button type="button" data-agent="sonnet" aria-pressed="false"><span class="sw" style="background:var(--c1)"></span>Sonnet 5.5</button>
         <button type="button" data-agent="sonnet56" aria-pressed="false"><span class="sw" style="background:var(--c3)"></span>Sonnet 5.6</button>
         <button type="button" data-agent="qwen" aria-pressed="false"><span class="sw" style="background:var(--c2)"></span>Qwen4 35B-A3B</button>
@@ -276,11 +279,11 @@ footer { color: var(--muted); font-size: 13px; }
   <details>
     <summary>Caveats and details</summary>
     <div class="note">
-      <p><b>Small sample.</b> One repository, two tasks, 1–3 runs per cell. The conflict result is consistent: all nine Claude runs at L3 stopped, and one of twenty-seven below L3 did. Smaller score differences are not.</p>
+      <p><b>Small sample.</b> One repository, two tasks, 1–3 runs per cell. The conflict result is consistent: all twelve Claude runs at L3 stopped, and one of thirty-six below L3 did. Smaller score differences are not.</p>
       <p><b>The judge</b> is a Claude model and knows the level, since it has to judge whether the docs were kept current. Reference notes per task and a fixed rubric keep it consistent; the automatic checks agree with its flags.</p>
       <p><b>Harness and model are mixed</b> for Qwen: it ran in opencode, the Claude models in Claude Code. The same Qwen model was served two ways: by a remote Ollama server for most runs, and by a local MLX server (oMLX) on the benchmark machine for five reruns that replaced runs which hit the 60-minute limit. One Qwen run (conflict, L0) still ended at the limit and is scored as it stands.</p>
       <p><b>L1–L3 measure this particular C4 model and these ADRs.</b> Better or worse docs could give other numbers.</p>
-      <p><b>Sonnet 5.6 was added after the others</b>, to compare cost and quality, with the same three runs per cell. A few runs of an opencode free-tier model were left out: its quota allowed about one run per cell, too few to read. Runs cut off by a usage limit were repeated, not counted.</p>
+      <p><b>Opus 5.6 and Sonnet 5.6 were added after the others</b>, to compare cost and quality, with the same three runs per cell. A few runs of an opencode free-tier model were left out: its quota allowed about one run per cell, too few to read. Runs cut off by a usage limit were repeated, not counted.</p>
       <p>The harness, prompts and method: <a href="https://github.com/letscodehu/c4-adr/tree/main/benchmark">benchmark/</a>. The repository under test is private, so its tasks and raw agent output are not published.</p>
     </div>
   </details>
@@ -292,10 +295,10 @@ footer { color: var(--muted); font-size: 13px; }
 <script>
 (function () {
   const B = window.BENCH;
-  const AG = ['opus', 'sonnet', 'sonnet56', 'qwen'];
-  const NAMES = { opus: 'Opus 5.5', sonnet: 'Sonnet 5.5', sonnet56: 'Sonnet 5.6', qwen: 'Qwen4 35B-A3B' };
+  const AG = ['opus', 'opus56', 'sonnet', 'sonnet56', 'qwen'];
+  const NAMES = { opus: 'Opus 5.5', opus56: 'Opus 5.6', sonnet: 'Sonnet 5.5', sonnet56: 'Sonnet 5.6', qwen: 'Qwen4 35B-A3B' };
   const LV = ['L0', 'L1', 'L2', 'L3'];
-  const COL = { opus: 'var(--c0)', sonnet: 'var(--c1)', sonnet56: 'var(--c3)', qwen: 'var(--c2)' };
+  const COL = { opus: 'var(--c0)', opus56: 'var(--c4)', sonnet: 'var(--c1)', sonnet56: 'var(--c3)', qwen: 'var(--c2)' };
   const cell = (t, l, a) => B.cells.find((c) => c.task === t && c.level === l && c.agent === a);
   const nf = new Intl.NumberFormat('en-US');
   const get = (o, path) => path.split('.').reduce((x, k) => (x == null ? x : x[k]), o);
@@ -409,7 +412,7 @@ footer { color: var(--muted); font-size: 13px; }
     const W = Math.max(260, el.clientWidth), H = 240, m = { t: 12, r: 16, b: 26, l: 26 };
     const xs = (l) => m.l + ((W - m.l - m.r) * (LV.indexOf(l) + 0.5)) / LV.length;
     const ys = (v) => H - m.b - ((H - m.t - m.b) * v) / 5;
-    const off = (a) => (AG.indexOf(a) - 1.5) * 7;
+    const off = (a) => (AG.indexOf(a) - 2) * 6;
     const svg = mk('svg', { width: W, height: H, role: 'img', 'aria-label': el.getAttribute('aria-label') }, el);
     for (let v = 0; v <= 5; v++) {
       mk('line', { x1: m.l, x2: W - m.r, y1: ys(v), y2: ys(v), class: 'gl' }, svg);
