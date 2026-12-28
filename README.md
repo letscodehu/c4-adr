@@ -391,7 +391,9 @@ with coding agents, which are happy to write an ADR for whatever they just did a
 
 So a decision takes two pull requests: the first brings the `proposed` ADR and the model
 change, the second changes only the status, and marks the replaced ADR `superseded`.
-Until the second one is merged, the model on `main` shows a change that is still a proposal.
+Until the second one is merged, the model on `main` shows a change that is still a
+proposal, and the ADR site already puts a *Superseded by* banner on the old ADR (adrmap
+goes by the `supersedes` list), next to its `accepted` status.
 
 The check cannot tell who opened the pull request, and since it runs from the pull
 request, the pull request can also edit it. It gives quick feedback; the approval has to
