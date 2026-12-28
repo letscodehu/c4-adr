@@ -1,9 +1,12 @@
 name: adr-guard
 
 # A pull request that changes the C4 model must add or modify an ADR, and a pull
-# request that adds or modifies an ADR must change the model. One exception: the
-# `adr-format-only` label lets an ADR change through without a model change (for
-# format-only ADR edits). It never lets a model change through without an ADR.
+# request that adds or modifies an ADR must change the model. Two exceptions let an ADR
+# change through without a model change: a pull request that only changes the status of
+# ADRs (it accepts or rejects an earlier proposal), and the `adr-format-only` label (for
+# format-only ADR edits). Neither lets a model change through without an ADR.
+# The adr-status-guard job checks the status itself: a pull request may propose a
+# decision, but it may not accept its own.
 # See README.md, "How the CI works".
 
 on:
@@ -34,6 +37,19 @@ jobs:
 
       - name: Run unit tests
         run: python3 -m unittest discover -s "$SCRIPTS_DIR/tests" -v
+
+  adr-status-guard:
+    name: adr-status-guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check that no ADR accepts its own decision
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: '"$SCRIPTS_DIR/adr-status-guard" "origin/$BASE_REF"'
 
   adr-guard:
     name: adr-guard
@@ -95,6 +111,10 @@ jobs:
               if [ "$FORMAT_ONLY" = true ]; then
                 result=pass
                 verdict="PASS (exception): an ADR was added or modified without a model change, allowed only because the pull request has the \`$FORMAT_ONLY_LABEL\` label."
+                advice=""
+              elif "$SCRIPTS_DIR/adr-status-guard" --status-only "origin/$BASE_REF"; then
+                result=pass
+                verdict="PASS: only the status of ADRs changed, so the model does not have to."
                 advice=""
               else
                 result=fail

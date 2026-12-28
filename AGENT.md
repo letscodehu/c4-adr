@@ -20,12 +20,14 @@ A model change means an added, removed or changed element or relationship in the
 - Write a new ADR first, with status `Proposed`. Use only options and arguments you can back up; mark missing information with `[QUESTION]`.
 - In its Decision Outcome, list the model change per C4 view under "This changes the C4 model as follows".
 - Then change `workspace.dsl`, in the same pull request.
-- To change an earlier decision, write a new ADR that supersedes it (`Supersedes:`), and set the old one's status to `Superseded by`. Never delete or rewrite an accepted ADR.
+- To change an earlier decision, write a new `Proposed` ADR that lists it in `supersedes`, and leave the old ADR as it is. Never delete or rewrite an accepted ADR.
+- Never accept a decision yourself. A human accepts it in a separate pull request, which sets the new ADR to `accepted` and the old one to `superseded`.
 
-The `adr-guard` CI check fails if the model changes without an ADR, or an ADR is added without a model change.
+The `adr-guard` CI check fails if the model changes without an ADR, or an ADR is added without a model change. `adr-status-guard` fails if a new ADR arrives with any status other than `proposed`, or an accepted ADR loses its status without an accepted successor.
 
 ## Checks
 
 - `validate`: the DSL must be valid (Structurizr CLI).
-- `adr-guard`: model change ⇔ ADR in the same PR.
+- `adr-guard`: model change ⇔ ADR in the same PR (a status-only ADR change needs no model change).
+- `adr-status-guard`: a PR may propose a decision, but not accept its own.
 - `diagrams`: posts before/after previews of every changed view on the PR.

@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""A pull request may propose a decision, but it may not accept its own.
+
+Usage: adr-status-guard BASE_REV
+       adr-status-guard --status-only BASE_REV
+
+Compares the ADRs of HEAD with the merge base of BASE_REV and HEAD:
+
+  - a new ADR has to arrive as `proposed`;
+  - an ADR is never deleted (or renamed);
+  - an `accepted` ADR changes status only when a proposed ADR that lists it in
+    `supersedes` is accepted in the same pull request.
+
+Who accepts the decision is not checked: a script cannot know who opened the pull
+request. That is the job of CODEOWNERS and the review.
+
+With --status-only, checks something else: whether every ADR change is nothing but a
+status change (the `status` and `date` lines of the front matter). adr-guard uses it to
+let the pull request that accepts a decision through without a model change.
+
+Exit codes: 0 = pass, 1 = fail, 2 = usage or git error.
+"""
+
+import re
+import subprocess
+import sys
+
+DECISIONS = "docs/architecture/decisions/"
+ADR_NAME = re.compile(r"\d{4}-[^/]+\.md")
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True)
+
+
+def git_or_die(*args):
+    result = git(*args)
+    if result.returncode != 0:
+        print(f"::error::git {args[0]} failed: {result.stderr.strip()}", file=sys.stderr)
+        sys.exit(2)
+    return result.stdout
+
+
+def read(rev, path):
+    """Content of the file at a revision, or None if it does not exist there."""
+    result = git("show", f"{rev}:{path}")
+    return result.stdout if result.returncode == 0 else None
+
+
+def split(text):
+    """(front matter, body) of an ADR; the front matter is empty if there is none."""
+    match = re.match(r"---\n(.*?)^---$", text, re.MULTILINE | re.DOTALL)
+    return (match.group(1), text[match.end():]) if match else ("", text)
+
+
+def status(text):
+    """Status in the front matter, or None if the file does not exist."""
+    if text is None:
+        return None
+    match = re.search(r"^status:\s*[\"']?(\w+)", split(text)[0], re.MULTILINE)
+    return match.group(1).lower() if match else "missing"
+
+
+def supersedes(text, adr_id):
+    """Is adr_id in the `supersedes` list, written inline or one item per line?"""
+    match = re.search(r"^supersedes:(.*(?:\n[ \t]*-.*)*)", split(text)[0], re.MULTILINE)
+    return bool(match) and adr_id in re.findall(r"[\w.-]*\w", match.group(1))
+
+
+def without_status(text):
+    front, body = split(text)
+    return re.sub(r"^(?:status|date):.*\n", "", front, flags=re.MULTILINE), body
+
+
+def check(changes):
+    """Errors as (path, message). changes maps a path to its (base, head) content."""
+    accepted_here = [
+        after for before, after in changes.values()
+        if status(before) == "proposed" and status(after) == "accepted"
+    ]
+    errors = []
+    for path, (before, after) in changes.items():
+        old, new = status(before), status(after)
+        adr_id = path.rsplit("/", 1)[-1].removesuffix(".md")
+        if new is None:
+            errors.append((path, "an ADR is never deleted or renamed, supersede it instead"))
+        elif old is None and new != "proposed":
+            errors.append((path, f"a new ADR has to arrive as 'proposed', this one is '{new}'"))
+        elif old == "accepted" and new != "accepted":
+            if not any(supersedes(text, adr_id) for text in accepted_here):
+                errors.append((path, f"'accepted' -> '{new}', but no ADR that supersedes it was accepted here"))
+    return errors
+
+
+def is_status_only(changes):
+    return bool(changes) and all(
+        before is not None and after is not None
+        and status(before) != status(after)
+        and without_status(before) == without_status(after)
+        for before, after in changes.values()
+    )
+
+
+def main(argv):
+    status_only = argv[:1] == ["--status-only"]
+    args = argv[1:] if status_only else argv
+    if len(args) != 1 or args[0].startswith("-"):
+        print(__doc__, file=sys.stderr)
+        return 2
+
+    base = git_or_die("merge-base", args[0], "HEAD").strip()
+    paths = git_or_die("diff", "--name-only", "--no-renames", "-z", base, "HEAD", "--", DECISIONS).split("\0")
+    changes = {
+        path: (read(base, path), read("HEAD", path))
+        for path in paths if ADR_NAME.fullmatch(path.removeprefix(DECISIONS))
+    }
+
+    if status_only:
+        return 0 if is_status_only(changes) else 1
+
+    errors = check(changes)
+    for path, message in errors:
+        print(f"::error file={path},title=adr-status-guard::{path}: {message}")
+    if not errors:
+        print(f"PASS: {len(changes)} ADR(s) changed, and none of them accepts its own decision.")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,5 @@
+# Decisions, the model and the checks that guard them need a review from an owner.
+# Without a branch protection rule this only requests the review: see README.md, "adr-status-guard".
+/docs/architecture/decisions/      @letscodehu @Tacsiazuma
+/docs/architecture/workspace.dsl   @letscodehu @Tacsiazuma
+/.github/                          @letscodehu @Tacsiazuma
