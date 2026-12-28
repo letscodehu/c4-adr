@@ -85,7 +85,8 @@ agent's entry is stored in the `meta.json` of every attempt.
 (`main`), commit messages and git user. This needs `clone_root`: without it, the
 working directory names the task, the level and the agent. Give `clone_root` and `venv`
 neutral names too, since the agent sees both. Models can still guess: the prompt says
-that the run is automated. Runs before 28 December 2026 did not have neutral clones.
+that the run is automated. In the published results, only the Qwen series in Claude
+Code had neutral clones.
 
 Isolation: every attempt runs in its own fresh clone of its level branch, outside any
 other repository, with permissions bypassed. Claude Code loads only project settings
