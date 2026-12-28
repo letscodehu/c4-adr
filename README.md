@@ -186,7 +186,10 @@ became the YAML front matter that adrmap reads
 The rule "every model change needs a decision" is not a convention here; CI enforces it.
 The [`adr-guard`](#adr-guard) workflow compares the C4 model of the pull request with
 the base branch, and fails if the model changed without an added or modified ADR, or if
-an ADR changed without a model change. Step 7 shows it failing. The [`diagrams`](#diagrams)
+an ADR changed without a model change. Step 7 shows it failing.
+[`adr-status-guard`](#adr-status-guard) adds who may say yes: a pull request can propose a
+decision, but not accept its own. (It is newer than the pull requests above: steps 1 to 6
+brought their ADRs already accepted, and would fail it today.) The [`diagrams`](#diagrams)
 workflow puts Before / After images in every pull request, so reviewers can judge a
 change without reading DSL, and `validate` and `pages` keep the DSL valid and the
 published site current. The details are in [How the CI works](#how-the-ci-works).
@@ -245,13 +248,15 @@ adrmap.toml                  # adrmap configuration (site name, ADR directory)
 agent-readiness/
   ASSESSMENT.md              # read-only agent instructions: readiness score and shareable scorecard
 .github/
+  CODEOWNERS                 # who reviews decisions, the model and the CI
   workflows/
     validate.yml             # validates the DSL and the ADRs on every pull request and push to main
     pages.yml                # builds the Structurizr and adrmap sites and deploys them to GitHub Pages
-    adr-guard.yml            # fails a pull request that changes the model without an ADR, or vice versa
+    adr-guard.yml            # fails a pull request that changes the model without an ADR (or vice versa), or accepts its own ADR
     diagrams.yml             # renders the views and comments Before / After images on every pull request
   scripts/
     export-workspace.sh      # exports the workspace of any git revision with the Structurizr CLI
+    adr-status-guard         # checks the status changes of the ADRs in a pull request
     model-diff               # compares the C4 model of two JSON exports (text, or --json)
     highlight-diff           # tags and styles the model differences in a JSON export
     render-views             # renders every view of a git revision to PNG and SVG, optionally highlighted
@@ -271,7 +276,7 @@ GitHub Pages, to workflow artifacts and to the orphan `diagram-previews` branch 
 | --- | --- | --- |
 | `validate` | every pull request, push to `main` | Validates `workspace.dsl` with the Structurizr CLI, and the ADRs with `adrmap build` (see [validate](#validate)). |
 | `pages` | push to `main`, manual (`workflow_dispatch`) | Builds the Structurizr site (C4 views) and the adrmap site (ADRs, under `/adr/`) and deploys both to GitHub Pages in one artifact (see below). |
-| `adr-guard` | every pull request, and when a label is added or removed | Checks that model changes and ADR changes go together (see below), and runs the unit tests of the CI scripts. |
+| `adr-guard` | every pull request, and when a label is added or removed | Checks that model changes and ADR changes go together ([adr-guard](#adr-guard)) and that no pull request accepts its own decision ([adr-status-guard](#adr-status-guard)), and runs the unit tests of the CI scripts. |
 | `diagrams` | every pull request | Renders every view before and after the pull request, and keeps one bot comment with Before / After images up to date (see below). |
 
 ### validate
@@ -302,7 +307,11 @@ in `docs/architecture/decisions/`.
 | yes | yes | ✅ pass |
 | no | no | ✅ pass (e.g. README or CI changes) |
 | yes | no | ❌ fail: a model change needs a decision (the `adr-format-only` label does **not** change this) |
-| no | yes | ❌ fail: a decision without a model change, ✅ pass with the `adr-format-only` label |
+| no | yes | ❌ fail: a decision without a model change, ✅ pass if only the status of ADRs changed, or with the `adr-format-only` label |
+
+**A status-only change** is the pull request that accepts (or rejects) an earlier
+proposal. The model change already arrived with the proposal, so the guard lets it
+through if nothing but the `status` and `date` lines of the front matter changed.
 
 **The `adr-format-only` label** is for pull requests that change only the *format* of
 ADRs, not a decision: for example the one-time conversion of the ADR headers to the
@@ -319,7 +328,8 @@ with the target branch, checked out into a temporary `git worktree`) and of the 
 request to JSON with the Structurizr CLI, and `.github/scripts/model-diff` compares the
 `model` part of the two exports. ADR changes are detected with
 `git diff --name-only --diff-filter=AM origin/<base>...HEAD -- docs/architecture/decisions/`.
-Only the presence of an added or modified ADR file is checked, not its content.
+Apart from the status-only exception, only the presence of an added or modified ADR file
+is checked, not its content.
 
 **Counts as a model change:**
 
@@ -361,6 +371,39 @@ python3 -m unittest discover -s .github/scripts/tests -v
 .github/scripts/export-workspace.sh origin/main json build/base
 .github/scripts/export-workspace.sh --working-tree json build/head
 .github/scripts/model-diff build/base/workspace.json build/head/workspace.json
+```
+
+### adr-status-guard
+
+The rule: **a pull request may propose a decision, but it may not accept its own.**
+`adr-guard` asks whether there is an ADR; this check looks at its status. It matters most
+with coding agents, which are happy to write an ADR for whatever they just did and mark it
+`accepted` in the same breath.
+
+| Change in the pull request | Result |
+| --- | --- |
+| a new ADR with `status: proposed` | ✅ pass |
+| a new ADR with any other status | ❌ fail |
+| `proposed` → `accepted`, for an ADR that is already on the base branch | ✅ pass |
+| `accepted` → anything else, and an ADR that lists it in `supersedes` is accepted here | ✅ pass |
+| `accepted` → anything else, without such an ADR | ❌ fail |
+| an ADR deleted or renamed | ❌ fail |
+
+So a decision takes two pull requests: the first brings the `proposed` ADR and the model
+change, the second changes only the status, and marks the replaced ADR `superseded`.
+Until the second one is merged, the model on `main` shows a change that is still a proposal.
+
+The check cannot tell who opened the pull request, and since it runs from the pull
+request, the pull request can also edit it. It gives quick feedback; the approval has to
+come from a person. [`.github/CODEOWNERS`](.github/CODEOWNERS) names the owners of the
+decisions, the model and `.github/` itself. On its own it only requests their review. To
+make it binding, protect `main`, turn on *Require review from Code Owners* and add
+`adr-guard` and `adr-status-guard` to the required status checks.
+
+Run it locally on your committed changes:
+
+```sh
+.github/scripts/adr-status-guard origin/main
 ```
 
 ### diagrams
@@ -489,7 +532,7 @@ title is in the front matter:
 ```markdown
 ---
 title: Introduce an event bus (RabbitMQ)
-status: accepted
+status: proposed
 date: 2026-11-20
 tags: []
 deciders: []
@@ -501,9 +544,10 @@ supersedes: [0005-synchronous-rest-between-order-and-inventory]
 ```
 
 - `title`, `status` and `date` (`YYYY-MM-DD`) are required. `status` is one of `draft`,
-  `proposed`, `accepted`, `rejected`, `deprecated` and `superseded`.
+  `proposed`, `accepted`, `rejected`, `deprecated` and `superseded`. A new ADR starts as
+  `proposed`, and a later pull request accepts it (see [adr-status-guard](#adr-status-guard)).
 - `supersedes` lists the ids (file names without `.md`) of the ADRs this one replaces.
-  Set the status of each replaced ADR to `superseded`; the site then shows *Superseded by*
+  When the new ADR is accepted, set the status of each replaced ADR to `superseded`; the site then shows *Superseded by*
   on the old ADR and *Supersedes* on the new one. `adrmap supersede <old> <new>` does both.
 - `tags` and `deciders` are optional lists.
 
