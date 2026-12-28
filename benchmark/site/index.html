@@ -288,7 +288,7 @@ footer { color: var(--muted); font-size: 13px; }
       <p><b>The Qwen series in Claude Code differs in more than the harness.</b> It ran at medium reasoning effort; the opencode series ran at low effort on the remote server and at the server’s default on the local one. The Claude runs used Claude Code’s default effort, which was not recorded. Its clones had neutral names, while in all other runs the path of the working directory contained the task, the level and the agent. Even so, in 8 of its 24 runs Qwen’s reasoning assumed a benchmark or a grader. The server takes no images, and opening one ends a Claude Code session, so a hook answered such reads with an error instead; one run that had failed this way before the hook was added was repeated, not counted.</p>
       <p><b>L1–L3 measure this particular C4 model and these ADRs.</b> Better or worse docs could give other numbers.</p>
       <p><b>Opus 5.6, Sonnet 5.6 and Qwen in Claude Code were added after the others</b>, with the same three runs per cell. A few runs of an opencode free-tier model were left out: its quota allowed about one run per cell, too few to read. Runs cut off by a usage limit were repeated, not counted.</p>
-      <p>The harness, prompts and method: <a href="https://github.com/letscodehu/c4-adr/tree/main/benchmark">benchmark/</a>. The repository under test is private, so its tasks and raw agent output are not published.</p>
+      <p>The harness, prompts and method: <a href="https://github.com/letscodehu/c4-adr/tree/main/benchmark">benchmark/</a>. The repository under test is private, so its tasks and raw agent output are not published. For the same reason, a few of the judge’s summaries were shortened to leave out details of its configuration.</p>
     </div>
   </details>
 
