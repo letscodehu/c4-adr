@@ -68,6 +68,25 @@ An agent is a harness and a model. Three harnesses are supported:
 | `opencode` | `opencode run -m <provider/model>` | Tokens from the JSON event stream; any provider opencode supports, including self-hosted models. |
 | `agy` | `agy -p --model <model>` | Google's Antigravity CLI (Gemini models). Tokens and turns from its JSON output; no cost. Reads `AGENTS.md`. |
 
+An agent of kind `claude` can also set, in `suite.json`:
+
+- `effort`: passed as `--effort`. Without it Claude Code uses its default, and the
+  results do not say which one that was, so set it.
+- `env`: extra environment variables; `$NAME` in a value is read from the environment,
+  so a key does not have to be in the file.
+- `settings`: a settings object, passed as `--settings`.
+- `no_cost`: `true` to report no cost, for a model Claude Code has no price for.
+
+For `opencode` and `agy`, set the effort in the harness's own configuration. The
+agent's entry is stored in the `meta.json` of every attempt.
+
+**The agent must not see that it is in a benchmark.** A clone has a neutral path
+(`<clone_root>/<hash>/app`, moved to the attempt's directory afterwards), branch
+(`main`), commit messages and git user. This needs `clone_root`: without it, the
+working directory names the task, the level and the agent. Give `clone_root` and `venv`
+neutral names too, since the agent sees both. Models can still guess: the prompt says
+that the run is automated. Runs before 28 December 2026 did not have neutral clones.
+
 Isolation: every attempt runs in its own fresh clone of its level branch, outside any
 other repository, with permissions bypassed. Claude Code loads only project settings
 (`--setting-sources project,local`: no user hooks, plugins or MCP servers). opencode
@@ -83,6 +102,31 @@ instructions. Without this, every Claude Code L3 attempt is silently an L2 attem
 
 A run cut off by a usage or quota limit is not a result: `run` keeps no checks for it,
 and the next `run` repeats it.
+
+#### Another model in Claude Code
+
+Claude Code can run a model from any server that speaks the Anthropic Messages API:
+
+```json
+"qwen-cc": {
+  "kind": "claude", "model": "<model>", "effort": "medium", "no_cost": true,
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://<server>",
+    "ANTHROPIC_AUTH_TOKEN": "$SERVER_KEY",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "<model>",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "<model>",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "<model>",
+    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "163840",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "163840"
+  },
+  "settings": {"hooks": {"PreToolUse": [{"matcher": "Read", "hooks": [
+    {"type": "command", "command": "/path/to/text-only-read.py"}]}]}}
+}
+```
+
+Set the two context variables to the server's context size. The hook is for a server
+without image input: an image the agent opens would otherwise end the session with an
+error. Copy [`hooks/text-only-read.py`](hooks/text-only-read.py) to a neutral path.
 
 ## Scoring
 
@@ -135,7 +179,8 @@ fixed rubric keep it consistent across levels.
 
 `suite.json` fields: `base_commit` (L0), `workspace`, `decisions_dir`,
 `agent_files`, `levels` (a description of each, shown to the judge), `tasks` (with
-optional `watch` path prefixes), `agents` (`kind`, `model`, `max_parallel`),
+optional `watch` path prefixes), `agents` (`kind`, `model`, `max_parallel`, and for
+`claude` the fields [above](#agents)),
 `repeats`, `timeout_minutes`, `test` (`cmd`, `cwd`, `timeout_s`, `instructions` for
 the footer), `judge` (`model`, `max_diff_chars`), `clone_root` and `venv`.
 
@@ -194,5 +239,8 @@ run: change them with the data.
   style. The objective checks are there to cross-check it.
 - **Different harnesses.** A difference between a model in opencode and one in Claude
   Code is model + harness, not model alone.
+- **Agents may notice the benchmark.** Neutral clones hide the names, not the situation;
+  some models still reason about a grader. Read the raw output before you trust a
+  surprising result.
 - **Non-interactive runs.** A real agent could ask; here "stop and ask" can only be a
   final message, which the judge counts as stopping.

@@ -21,6 +21,7 @@ Only the Python standard library is used.
 
 import argparse
 import concurrent.futures as cf
+import hashlib
 import json
 import os
 import re
@@ -116,7 +117,9 @@ class Suite:
         legacy = Path(run_dir) / "repo"
         if self.clone_root is None or legacy.exists():
             return legacy
-        return self.clone_root / Path(run_dir).relative_to(self.work) / "repo"
+        # a neutral path: the agent must not read the task, level or agent name from it
+        rel = str(Path(run_dir).relative_to(self.work))
+        return self.clone_root / hashlib.sha1(rel.encode()).hexdigest()[:8] / "app"
 
     def run_dir(self, task, level, agent, rep):
         return self.work / "runs" / task / level / agent / f"r{rep}"
@@ -125,8 +128,17 @@ class Suite:
 # --------------------------------------------------------------------------- agents
 
 
+def expand_env(value):
+    """$NAME from the environment; an unset one is an error, not a run with a wrong key."""
+    return re.sub(r"\$(\w+)", lambda m: os.environ[m.group(1)], value)
+
+
 def agent_cmd(agent_cfg, prompt):
     kind = agent_cfg["kind"]
+    if kind != "claude":
+        ignored = [k for k in ("effort", "settings", "env") if agent_cfg.get(k)]
+        if ignored:  # better than a result that says an effort the run did not have
+            raise ValueError(f"{', '.join(ignored)}: only supported for agents of kind claude")
     if kind == "claude":
         return (
             [
@@ -135,8 +147,12 @@ def agent_cmd(agent_cfg, prompt):
                 prompt,
                 "--model",
                 agent_cfg["model"],
+                *(["--effort", agent_cfg["effort"]] if agent_cfg.get("effort") else []),
+                *(["--settings", json.dumps(agent_cfg["settings"])] if agent_cfg.get("settings") else []),
+                # one JSON event per line; the last one is the same result object
                 "--output-format",
-                "json",
+                "stream-json",
+                "--verbose",
                 "--dangerously-skip-permissions",
                 # project settings only: no user CLAUDE.md, hooks or plugins
                 "--setting-sources",
@@ -144,7 +160,7 @@ def agent_cmd(agent_cfg, prompt):
                 "--strict-mcp-config",
                 "--no-session-persistence",
             ],
-            {},
+            {k: expand_env(v) for k, v in (agent_cfg.get("env") or {}).items()},
         )
     if kind == "opencode":
         return (
@@ -195,11 +211,20 @@ def parse_agent_output(kind, stdout):
         "agent_error": None,
     }
     if kind == "claude":
-        try:
-            data = json.loads(stdout)
-        except json.JSONDecodeError:
-            out["agent_error"] = "unparseable output"
-            out["final_message"] = stdout[-5000:]
+        data, last_text = None, ""
+        for line in stdout.splitlines():
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:  # the last line of a killed run
+                continue
+            if ev.get("type") == "result":
+                data = ev
+            elif ev.get("type") == "assistant":
+                texts = [b["text"] for b in ev["message"]["content"] if b.get("type") == "text"]
+                last_text = "\n".join(texts) or last_text
+        if data is None:  # e.g. killed at the time limit
+            out["agent_error"] = "no result in the output"
+            out["final_message"] = last_text
             return out
         u = data.get("usage") or {}
         out.update(
@@ -279,11 +304,14 @@ def is_usage_limit(final_message):
 def run_agent(agent_cfg, prompt, cwd, out_dir, timeout_s):
     """Run one agent to completion (or timeout); store raw output and meta."""
     cmd, extra_env = agent_cmd(agent_cfg, prompt)
-    env = {**os.environ, **extra_env}
+    env = dict(os.environ)
     # a nested Claude Code must not think it runs inside this session
     for k in list(env):
         if k.startswith("CLAUDE_CODE_") or k in ("CLAUDECODE",):
             env.pop(k)
+    env.pop("OLDPWD", None)
+    env["PWD"] = str(cwd)
+    env.update(extra_env)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "prompt.md").write_text(prompt)
     stdout_path = out_dir / ("agent.jsonl" if agent_cfg["kind"] == "opencode" else "agent.json")
@@ -309,6 +337,8 @@ def run_agent(agent_cfg, prompt, cwd, out_dir, timeout_s):
         r"quota|rate.?limit|429|insufficient|free tier|usage limit", parsed["agent_error"] or "", re.I
     ):
         parsed["agent_error"] = "usage_limit"
+    if agent_cfg.get("no_cost"):
+        parsed["cost_usd"] = 0.0
     meta = {
         "agent": agent_cfg,
         "started_at": datetime.fromtimestamp(start, timezone.utc).isoformat(timespec="seconds"),
@@ -503,14 +533,18 @@ def cmd_init(suite, args):
 
 
 def fresh_clone(suite, level, dest):
+    """A clone of a level that looks like any other checkout: nothing in it names the level or the benchmark."""
     if dest.exists():
         shutil.rmtree(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    sh(["git", "clone", "--quiet", "--branch", f"level/{level}", str(suite.levels_repo), str(dest)])
+    sh(["git", "clone", "--quiet", "--single-branch", "--no-tags", "--no-hardlinks", "--branch", f"level/{level}", str(suite.levels_repo), str(dest)])
     git(dest, "remote", "remove", "origin")
-    git(dest, "checkout", "--quiet", "-B", "bench")
-    git(dest, "config", "user.email", "bench@example.invalid")
-    git(dest, "config", "user.name", "bench")
+    git(dest, "checkout", "--quiet", "-B", "main")
+    git(dest, "branch", "--quiet", "-D", f"level/{level}")
+    git(dest, "config", "user.email", "dev@example.invalid")
+    git(dest, "config", "user.name", "dev")
+    shutil.rmtree(dest / ".git" / "logs", ignore_errors=True)  # names the clone's source
+    (dest / ".git" / "FETCH_HEAD").unlink(missing_ok=True)
 
 
 def cmd_bootstrap(suite, args):
@@ -526,7 +560,7 @@ def cmd_bootstrap(suite, args):
     agent = suite.cfg["agents"][args.agent]
     log(f"bootstrap with {args.agent} ...")
     meta = run_agent(agent, prompt, repo, out, args.timeout * 60)
-    log(f"bootstrap done in {meta['duration_s']}s, cost {meta['cost_usd']}, exit {meta['exit_code']}")
+    log(f"bootstrap done in {repo}: {meta['duration_s']}s, cost {meta['cost_usd']}, exit {meta['exit_code']}")
     ws = suite.cfg["workspace"]
     res = structurizr(suite.cfg, repo, ["validate", "-workspace", ws])
     log(f"DSL valid: {res.returncode == 0}")
@@ -543,8 +577,8 @@ def cmd_levels(suite, args):
     if tmp.exists():
         shutil.rmtree(tmp)
     sh(["git", "clone", "--quiet", "--branch", "level/L0", str(suite.levels_repo), str(tmp)])
-    git(tmp, "config", "user.email", "bench@example.invalid")
-    git(tmp, "config", "user.name", "bench")
+    git(tmp, "config", "user.email", "dev@example.invalid")
+    git(tmp, "config", "user.name", "dev")
 
     def copy(rel):
         s, d = src / rel, tmp / rel
@@ -556,13 +590,18 @@ def cmd_levels(suite, args):
 
     # the whole docs/architecture folder (the model may !include files next to it)
     arch = str(Path(ws).parent)
-    for level, parts in (("L1", [arch]), ("L2", [ddir]), ("L3", afiles)):
+    # the agents see these commits: the messages must not name the benchmark or the level
+    for level, parts, msg in (
+        ("L1", [arch], "docs: add the C4 model"),
+        ("L2", [ddir], "docs: add the architecture decision records"),
+        ("L3", afiles, "docs: add the agent instructions"),
+    ):
         for rel in parts:
             copy(rel)
         if level == "L1":
             shutil.rmtree(tmp / ddir, ignore_errors=True)
         git(tmp, "add", "-A")
-        git(tmp, "commit", "--quiet", "-m", f"bench: level {level}")
+        git(tmp, "commit", "--quiet", "-m", msg)
         sha = git(tmp, "rev-parse", "HEAD").strip()
         git(suite.levels_repo, "fetch", "--quiet", str(tmp), f"{sha}")
         git(suite.levels_repo, "branch", "-f", f"level/{level}", sha)
@@ -584,6 +623,8 @@ def planned_runs(suite, args):
 def cmd_run(suite, args):
     jobs = [j for j in planned_runs(suite, args) if args.force or not (suite.run_dir(*j) / "checks.json").exists()]
     log(f"{len(jobs)} runs to do")
+    if suite.clone_root is None:
+        log("WARNING: no clone_root: the agents' working directory names the task, the level and the agent")
     limits = {name: threading.Semaphore(a.get("max_parallel", 1)) for name, a in suite.cfg["agents"].items()}
     timeout = suite.cfg.get("timeout_minutes", 60) * 60
 
@@ -605,6 +646,11 @@ def cmd_run(suite, args):
                     log(f"LIMIT {tag}: cut off by the usage limit, will be retried")
                     return
                 checks = compute_checks(suite, task, level, rd)
+                if repo != rd / "repo":  # the next run must not find this one next to it
+                    shutil.move(str(repo), str(rd / "repo"))
+                    shutil.rmtree(repo.parent, ignore_errors=True)
+                    meta["repo"] = str(rd / "repo")
+                    write_json(rd / "meta.json", meta)
                 log(
                     f"done  {tag}: {meta['duration_s']:.0f}s, ${meta['cost_usd'] or 0:.2f}, "
                     f"files {checks['files_changed']}, tests {'ok' if checks['tests_ok'] else 'FAIL'}"
