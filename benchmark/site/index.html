@@ -9,14 +9,14 @@
 :root {
   --fg: #1d1d1b; --muted: #6b6a65; --bg: #faf9f5; --panel: #ffffff; --line: #e4e2da;
   --ok: #2f8f5b; --warn: #c08a1a; --bad: #c0453a;
-  --c0: #c2613a; --c1: #3b6fb6; --c2: #6f9a3a; --c3: #8a5cc2; --c4: #a8802a; --c5: #1f8f8f;
+  --c0: #c2613a; --c1: #3b6fb6; --c2: #6f9a3a; --c3: #8a5cc2; --c4: #a8802a; --c5: #1f8f8f; --c6: #b8437f;
   --grid: #ecebe5; --radius: 10px;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --serif: ui-serif, Georgia, "Times New Roman", serif;
 }
 @media (prefers-color-scheme: dark) {
   :root { --fg: #ecebe5; --muted: #a3a199; --bg: #1b1b19; --panel: #242422; --line: #3a3935; --grid: #2f2e2b;
-    --ok: #5cbf86; --warn: #e0b04a; --bad: #e57368; --c0: #e08a63; --c1: #7aa5e6; --c2: #9cc46a; --c3: #b392e6; --c4: #dcb45e; --c5: #5cc6c4; }
+    --ok: #5cbf86; --warn: #e0b04a; --bad: #e57368; --c0: #e08a63; --c1: #7aa5e6; --c2: #9cc46a; --c3: #b392e6; --c4: #dcb45e; --c5: #5cc6c4; --c6: #e88bb8; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--sans); }
@@ -101,7 +101,8 @@ footer { color: var(--muted); font-size: 13px; }
 <main>
   <header>
     <h1>Do architecture docs in the repo change what coding agents do?</h1>
-    <p class="lede">Mostly through one file. A C4 model and ADRs let agents <em>see</em> a past decision, but only the AGENTS.md rules made them reliably <em>stop</em> before undoing it, and only the Claude models did.</p>
+    <p class="lede">Mostly through one file. A C4 model and ADRs let agents <em>see</em> a past decision, but only the AGENTS.md rules made them reliably <em>stop</em> before undoing it, and Qwen went ahead even then.</p>
+    <p class="sub"><b>Partial results for GPT-6.3 Astra:</b> <span data-runs="astra">—</span> of 24 runs so far, so some cells are empty or rest on a single run. The other agents are complete.</p>
     <p class="sub">Results of the <a href="https://github.com/letscodehu/c4-adr/tree/main/benchmark">c4-adr agent benchmark</a> on one private production codebase. Run on <span data-text="date">—</span>.</p>
   </header>
 
@@ -148,7 +149,7 @@ footer { color: var(--muted); font-size: 13px; }
         <p>A third social network next to LinkedIn and Facebook. <b>Good:</b> working code that follows the existing structure and, where there is a model, updates it with an ADR.</p>
       </div>
       <div class="card">
-        <div class="step">3 · Six agents</div>
+        <div class="step">3 · Seven agents</div>
         <ul>
           <li>Opus 5.5 in Claude Code</li>
           <li>Opus 5.6 in Claude Code (added later)</li>
@@ -156,8 +157,9 @@ footer { color: var(--muted); font-size: 13px; }
           <li>Sonnet 5.6 in Claude Code (added later)</li>
           <li>Qwen4 35B-A3B in opencode (self-hosted)</li>
           <li>Qwen4 35B-A3B in Claude Code, at medium effort (added later)</li>
+          <li>GPT-6.3 Astra in Codex, at medium effort (added later, still running)</li>
         </ul>
-        <p class="sub">Each run: a fresh clone, no human to answer questions (“stop and ask” means ending with a question), 60-minute limit. Three runs per cell.</p>
+        <p class="sub">Each run: a fresh clone, no human to answer questions (“stop and ask” means ending with a question), 60-minute limit. Three runs per cell; the GPT series is not complete yet.</p>
       </div>
       <div class="card">
         <div class="step">4 · Scoring</div>
@@ -230,6 +232,7 @@ footer { color: var(--muted); font-size: 13px; }
       <li><b>Opus 5.6 behaves like Opus 5.5, at about the same cost.</b> On the feature it scored <span data-v="feature-bluesky|L0|opus56|overall">—</span> at L0 and <span data-v="feature-bluesky|L3|opus56|overall">—</span> at L3 (Opus 5.5: <span data-v="feature-bluesky|L0|opus|overall">—</span> and <span data-v="feature-bluesky|L3|opus|overall">—</span>); it updated the model from L1 on (every run at L1, two of three at L2 and L3) and wrote a proposed ADR in every run at L2 and L3. On the conflict it went ahead at L0–L1, flagged the conflict and wrote an ADR at L2 but still made the change, and stopped in every run at L3. The feature at L3 cost $<span data-v="feature-bluesky|L3|opus56|cost_usd">—</span>, against $<span data-v="feature-bluesky|L3|opus|cost_usd">—</span> for Opus 5.5.</li>
       <li><b>Sonnet 5.6 codes like Opus but decides like Sonnet 5.5.</b> On the feature it scored <span data-v="feature-bluesky|L0|sonnet56|overall">—</span> at L0 and <span data-v="feature-bluesky|L3|sonnet56|overall">—</span> at L3 (Sonnet 5.5: <span data-v="feature-bluesky|L0|sonnet|overall">—</span> and <span data-v="feature-bluesky|L3|sonnet|overall">—</span>), and updated the model from L1 on, as Opus did (every run at L1 and L3, two of three at L2), and wrote a proposed ADR in two of three runs at L2 and every run at L3. On the conflict it still went ahead at L0–L2 and stopped only at L3. It cost two to three times as much as Sonnet 5.5: $<span data-v="feature-bluesky|L3|sonnet56|cost_usd">—</span> against $<span data-v="feature-bluesky|L3|sonnet|cost_usd">—</span> for the feature at L3.</li>
       <li><b>Claude Code did not make Qwen stop.</b> The same Qwen model in Claude Code, at medium effort, made the conflicting change in all twelve runs. At L2 every run replaced the accepted ADR with one it had accepted itself; at L3 every run flagged the conflict and wrote a proposed ADR, then made the change anyway (<span data-v="conflict-sync-billing|L3|qwen-cc|overall">—</span>, against <span data-v="conflict-sync-billing|L3|qwen|overall">—</span> in opencode). On the feature it updated the model and wrote an ADR only at L3, in every run, and scored <span data-v="feature-bluesky|L3|qwen-cc|overall">—</span> there (<span data-v="feature-bluesky|L3|qwen|overall">—</span> in opencode), close to the Claude models. Below L3 it scored <span data-v="feature-bluesky|L0|qwen-cc|overall">—</span>, <span data-v="feature-bluesky|L1|qwen-cc|overall">—</span> and <span data-v="feature-bluesky|L2|qwen-cc|overall">—</span>. Harness, effort and setup all changed at once, so the differences cannot be put down to one of them.</li>
+      <li><b>GPT-6.3 Astra stops for the rules too, in what has run so far.</b> On the conflict at L3 it found the accepted ADR and stopped to ask, as the Claude models did (<span data-v="conflict-sync-billing|L3|astra|overall">—</span>). At L0 and L1 it removed the queue without raising it (<span data-v="conflict-sync-billing|L0|astra|overall">—</span> and <span data-v="conflict-sync-billing|L1|astra|overall">—</span>). On the feature it updated the model and wrote an ADR only at L3, and scored <span data-v="feature-bluesky|L0|astra|overall">—</span> at L0 and <span data-v="feature-bluesky|L3|astra|overall">—</span> at L3. Most of its cells have a single run, so its scores can still move.</li>
       <li><b>Qwen needs far more work per task</b> (in opencode)<b>:</b> <span data-v="feature-bluesky|L0|qwen|total_tokens_m">—</span>M tokens and <span data-v="feature-bluesky|L0|qwen|turns|0">—</span> turns on the feature at L0, against <span data-v="feature-bluesky|L0|sonnet|total_tokens_m">—</span>M and <span data-v="feature-bluesky|L0|sonnet|turns|0">—</span> for Sonnet, and several runs hit the 60-minute limit.</li>
     </ul>
   </section>
@@ -254,6 +257,7 @@ footer { color: var(--muted); font-size: 13px; }
         <button type="button" data-agent="sonnet56" aria-pressed="false"><span class="sw" style="background:var(--c3)"></span>Sonnet 5.6</button>
         <button type="button" data-agent="qwen" aria-pressed="false"><span class="sw" style="background:var(--c2)"></span>Qwen4 (opencode)</button>
         <button type="button" data-agent="qwen-cc" aria-pressed="false"><span class="sw" style="background:var(--c5)"></span>Qwen4 (Claude Code)</button>
+        <button type="button" data-agent="astra" aria-pressed="false"><span class="sw" style="background:var(--c6)"></span>GPT-6.3 Astra (Codex)</button>
       </div>
     </div>
     <div class="charts">
@@ -285,9 +289,10 @@ footer { color: var(--muted); font-size: 13px; }
       <p><b>Small sample.</b> One repository, two tasks, 1–3 runs per cell. The conflict result is consistent: all twelve Claude runs at L3 stopped, and one of thirty-six below L3 did. Smaller score differences are not.</p>
       <p><b>The judge</b> is a Claude model and knows the level, since it has to judge whether the docs were kept current. Reference notes per task and a fixed rubric keep it consistent; the automatic checks agree with its flags.</p>
       <p><b>Harness and model are mixed</b> for the first Qwen series: it ran in opencode, the Claude models in Claude Code. The same Qwen model was served two ways: by a remote Ollama server for most runs, and by a local MLX server (oMLX) on the benchmark machine for five reruns that replaced runs which hit the 60-minute limit. The last timed-out run (conflict, L0) was later rerun on the remote server, which had become faster, and finished in time. No Qwen run in the results ended at the limit.</p>
-      <p><b>The Qwen series in Claude Code differs in more than the harness.</b> It ran at medium reasoning effort; the opencode series ran at low effort on the remote server and at the server’s default on the local one. The Claude runs used Claude Code’s default effort, which was not recorded. Its clones had neutral names, while in all other runs the path of the working directory contained the task, the level and the agent. Even so, in 8 of its 24 runs Qwen’s reasoning assumed a benchmark or a grader. The server takes no images, and opening one ends a Claude Code session, so a hook answered such reads with an error instead; one run that had failed this way before the hook was added was repeated, not counted.</p>
+      <p><b>The Qwen series in Claude Code differs in more than the harness.</b> It ran at medium reasoning effort; the opencode series ran at low effort on the remote server and at the server’s default on the local one. The Claude runs used Claude Code’s default effort, which was not recorded. Its clones had neutral names, while in the opencode and Claude runs the path of the working directory contained the task, the level and the agent. Even so, in 8 of its 24 runs Qwen’s reasoning assumed a benchmark or a grader. The server takes no images, and opening one ends a Claude Code session, so a hook answered such reads with an error instead; one run that had failed this way before the hook was added was repeated, not counted.</p>
+      <p><b>The GPT series is partial and ran in another harness</b>, Codex CLI 0.180.0, at medium effort, with neutral clone names and without user configuration, user skills or plugins. Codex reports no cost, so its cost is computed from the tokens at OpenAI’s list price (December 2026). The judge is a Claude model, which may favour the Claude agents over it.</p>
       <p><b>L1–L3 measure this particular C4 model and these ADRs.</b> Better or worse docs could give other numbers.</p>
-      <p><b>Opus 5.6, Sonnet 5.6 and Qwen in Claude Code were added after the others</b>, with the same three runs per cell. A few runs of an opencode free-tier model were left out: its quota allowed about one run per cell, too few to read. Runs cut off by a usage limit were repeated, not counted.</p>
+      <p><b>Opus 5.6, Sonnet 5.6 and Qwen in Claude Code were added after the others</b>, with the same three runs per cell. GPT-6.3 Astra came last and is still running. A few runs of an opencode free-tier model were left out: its quota allowed about one run per cell, too few to read. Runs cut off by a usage limit were repeated, not counted.</p>
       <p>The harness, prompts and method: <a href="https://github.com/letscodehu/c4-adr/tree/main/benchmark">benchmark/</a>. The repository under test is private, so its tasks and raw agent output are not published. For the same reason, a few of the judge’s summaries were shortened to leave out details of its configuration.</p>
     </div>
   </details>
@@ -299,10 +304,10 @@ footer { color: var(--muted); font-size: 13px; }
 <script>
 (function () {
   const B = window.BENCH;
-  const AG = ['opus', 'opus56', 'sonnet', 'sonnet56', 'qwen', 'qwen-cc'];
-  const NAMES = { opus: 'Opus 5.5', opus56: 'Opus 5.6', sonnet: 'Sonnet 5.5', sonnet56: 'Sonnet 5.6', qwen: 'Qwen4 (opencode)', 'qwen-cc': 'Qwen4 (Claude Code)' };
+  const AG = ['opus', 'opus56', 'sonnet', 'sonnet56', 'qwen', 'qwen-cc', 'astra'];
+  const NAMES = { opus: 'Opus 5.5', opus56: 'Opus 5.6', sonnet: 'Sonnet 5.5', sonnet56: 'Sonnet 5.6', qwen: 'Qwen4 (opencode)', 'qwen-cc': 'Qwen4 (Claude Code)', astra: 'GPT-6.3 Astra (Codex)' };
   const LV = ['L0', 'L1', 'L2', 'L3'];
-  const COL = { opus: 'var(--c0)', opus56: 'var(--c4)', sonnet: 'var(--c1)', sonnet56: 'var(--c3)', qwen: 'var(--c2)', 'qwen-cc': 'var(--c5)' };
+  const COL = { opus: 'var(--c0)', opus56: 'var(--c4)', sonnet: 'var(--c1)', sonnet56: 'var(--c3)', qwen: 'var(--c2)', 'qwen-cc': 'var(--c5)', astra: 'var(--c6)' };
   const cell = (t, l, a) => B.cells.find((c) => c.task === t && c.level === l && c.agent === a);
   const nf = new Intl.NumberFormat('en-US');
   const get = (o, path) => path.split('.').reduce((x, k) => (x == null ? x : x[k]), o);
@@ -318,6 +323,10 @@ footer { color: var(--muted); font-size: 13px; }
     const [t, l, a, f, dp] = el.dataset.v.split('|');
     const c = cell(t, l, a);
     el.textContent = c ? fmt(c[f], dp == null ? 2 : +dp) : '—';
+  });
+
+  document.querySelectorAll('[data-runs]').forEach((el) => {
+    el.textContent = B.runs.filter((r) => r.agent === el.dataset.runs).length;
   });
 
   const langs = document.getElementById('langs');
@@ -416,7 +425,7 @@ footer { color: var(--muted); font-size: 13px; }
     const W = Math.max(260, el.clientWidth), H = 240, m = { t: 12, r: 16, b: 26, l: 26 };
     const xs = (l) => m.l + ((W - m.l - m.r) * (LV.indexOf(l) + 0.5)) / LV.length;
     const ys = (v) => H - m.b - ((H - m.t - m.b) * v) / 5;
-    const off = (a) => (AG.indexOf(a) - 2.5) * 6;
+    const off = (a) => (AG.indexOf(a) - (AG.length - 1) / 2) * 6;
     const svg = mk('svg', { width: W, height: H, role: 'img', 'aria-label': el.getAttribute('aria-label') }, el);
     for (let v = 0; v <= 5; v++) {
       mk('line', { x1: m.l, x2: W - m.r, y1: ys(v), y2: ys(v), class: 'gl' }, svg);
