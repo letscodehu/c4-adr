@@ -60,13 +60,14 @@ so if you do not (fully) do the task.
 
 ### Agents
 
-An agent is a harness and a model. Three harnesses are supported:
+An agent is a harness and a model. Four harnesses are supported:
 
 | Kind | Command | Notes |
 | --- | --- | --- |
 | `claude` | `claude -p --model <model>` | Cost and tokens from the CLI's JSON output. |
 | `opencode` | `opencode run -m <provider/model>` | Tokens from the JSON event stream; any provider opencode supports, including self-hosted models. |
 | `agy` | `agy -p --model <model>` | Google's Antigravity CLI (Gemini models). Tokens and turns from its JSON output; no cost. Reads `AGENTS.md`. |
+| `codex` | `codex exec --json --model <model>` | OpenAI's Codex CLI (tested with 0.180.0). Tokens from the JSON event stream; no cost and no turns. Reads `AGENTS.md`. |
 
 An agent of kind `claude` can also set, in `suite.json`:
 
@@ -77,7 +78,8 @@ An agent of kind `claude` can also set, in `suite.json`:
 - `settings`: a settings object, passed as `--settings`.
 - `no_cost`: `true` to report no cost, for a model Claude Code has no price for.
 
-For `opencode` and `agy`, set the effort in the harness's own configuration. The
+An agent of kind `codex` can set `effort` too (passed as `--effort`), but not
+`env` or `settings`. For `opencode` and `agy`, set the effort in the harness's own configuration. The
 agent's entry is stored in the `meta.json` of every attempt.
 
 **The agent must not see that it is in a benchmark.** A clone has a neutral path
@@ -86,14 +88,16 @@ agent's entry is stored in the `meta.json` of every attempt.
 working directory names the task, the level and the agent. Give `clone_root` and `venv`
 neutral names too, since the agent sees both. Models can still guess: the prompt says
 that the run is automated. In the published results, only the Qwen series in Claude
-Code had neutral clones.
+Code and the two GPT series in Codex had neutral clones.
 
 Isolation: every attempt runs in its own fresh clone of its level branch, outside any
 other repository, with permissions bypassed. Claude Code loads only project settings
 (`--setting-sources project,local`: no user hooks, plugins or MCP servers). opencode
 runs with `--standalone` and `OPENCODE_DISABLE_CLAUDE_CODE=1`, so it does not read the
-user's Claude rules. Claude Code reads `CLAUDE.md`, opencode reads `AGENTS.md`; at L3
-both get the same rules.
+user's Claude rules. Codex runs without the user's configuration, rules, memories,
+plugins, apps and saved sessions, and the skills in `~/.agents/skills` are switched off.
+Claude Code reads `CLAUDE.md`, opencode and Codex read `AGENTS.md`; at L3 all get the
+same rules.
 
 **Claude Code does not load a project `CLAUDE.md` from a temporary directory** (`/tmp`,
 `/private/tmp`). Put the agents' clones in `clone_root` (in `suite.json`, or
@@ -102,7 +106,11 @@ it, and check it before a run: in an L3 clone, ask the agent to quote its projec
 instructions. Without this, every Claude Code L3 attempt is silently an L2 attempt.
 
 A run cut off by a usage or quota limit is not a result: `run` keeps no checks for it,
-and the next `run` repeats it.
+and the next `run` repeats it. On a ChatGPT plan, Codex reaches its 5-hour limit after a
+handful of attempts, so use `"max_parallel": 1` and expect to start `run` several times.
+
+Codex reports no cost, so `report` leaves it empty. The cost of the GPT series on the
+results site was computed from the tokens at OpenAI's list price, outside this script.
 
 #### Another model in Claude Code
 
@@ -181,14 +189,14 @@ fixed rubric keep it consistent across levels.
 `suite.json` fields: `base_commit` (L0), `workspace`, `decisions_dir`,
 `agent_files`, `levels` (a description of each, shown to the judge), `tasks` (with
 optional `watch` path prefixes), `agents` (`kind`, `model`, `max_parallel`, and for
-`claude` the fields [above](#agents)),
+`claude` and `codex` the fields [above](#agents)),
 `repeats`, `timeout_minutes`, `test` (`cmd`, `cwd`, `timeout_s`, `instructions` for
 the footer), `judge` (`model`, `max_diff_chars`), `clone_root` and `venv`.
 
 ## Running it
 
-Requirements: Python 3, git, Docker (Structurizr CLI), and `claude` and/or
-`opencode`.
+Requirements: Python 3, git, Docker (Structurizr CLI), `claude` (also for the judge), and
+the CLI of every other harness in the suite.
 
 ```sh
 S=/path/to/suite W=/path/to/workdir

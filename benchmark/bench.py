@@ -135,10 +135,10 @@ def expand_env(value):
 
 def agent_cmd(agent_cfg, prompt):
     kind = agent_cfg["kind"]
-    if kind != "claude":
-        ignored = [k for k in ("effort", "settings", "env") if agent_cfg.get(k)]
-        if ignored:  # better than a result that says an effort the run did not have
-            raise ValueError(f"{', '.join(ignored)}: only supported for agents of kind claude")
+    supported = {"claude": ("effort", "settings", "env"), "codex": ("effort",)}.get(kind, ())
+    ignored = [k for k in ("effort", "settings", "env") if agent_cfg.get(k) and k not in supported]
+    if ignored:  # better than a result that says an effort the run did not have
+        raise ValueError(f"{', '.join(ignored)}: not supported for agents of kind {kind}")
     if kind == "claude":
         return (
             [
@@ -191,6 +191,33 @@ def agent_cmd(agent_cfg, prompt):
                 "--dangerously-skip-permissions",
                 # its own embedded server: no state shared with other agy sessions
                 "--no-server",
+            ],
+            {},
+        )
+    if kind == "codex":
+        # user skills are read from ~/.agents/skills even without the user config
+        skills = sorted((Path.home() / ".agents/skills").glob("*/SKILL.md"))
+        off = ",".join(f"{{path={json.dumps(str(p))},enabled=false}}" for p in skills)
+        return (
+            [
+                "codex",
+                "exec",
+                "--json",
+                "--model",
+                agent_cfg["model"],
+                *(["--effort", agent_cfg["effort"]] if agent_cfg.get("effort") else []),
+                "--dangerously-bypass-approvals-and-sandbox",
+                # project instructions only: no user config, rules, memories or saved sessions
+                "--ignore-user-config",
+                "--ignore-rules",
+                "--no-read-memories",
+                "--disable",
+                "plugins",
+                "--disable",
+                "apps",
+                "--ephemeral",
+                *(["-c", f"skills.config=[{off}]"] if off else []),
+                prompt,
             ],
             {},
         )
@@ -256,6 +283,38 @@ def parse_agent_output(kind, stdout):
             agent_error=None if data.get("status") == "SUCCESS" else str(data.get("status") or data.get("error"))[:500],
         )
         return out
+    if kind == "codex":
+        msgs, tools, errors, finished = [], 0, [], False
+        tokens = {"input_tokens": 0, "cached_input_tokens": 0, "cache_write_input_tokens": 0, "output_tokens": 0}
+        for line in stdout.splitlines():
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            t, item = ev.get("type"), ev.get("item") or {}
+            if t == "item.completed" and item.get("type") == "agent_message":
+                msgs.append(item.get("text") or "")
+            elif t == "item.completed" and item.get("type") not in ("reasoning", "todo_list", "error", "tool_call"):
+                tools += 1  # a tool_call item only wraps the command or file change that is counted
+            elif t == "turn.completed":
+                finished = True
+                for k in tokens:
+                    tokens[k] += (ev.get("usage") or {}).get(k) or 0
+            elif t == "turn.failed":
+                errors.append(str((ev.get("error") or {}).get("message") or ev)[:500])
+        if not finished and not errors:  # e.g. killed at the time limit
+            errors.append("no result in the output")
+        out.update(final_message=msgs[-1] if msgs else "", tool_calls=tools, agent_error="; ".join(errors) or None)
+        if finished:
+            # Codex counts the cached tokens in input_tokens; the other agents do not
+            cr, cw = tokens["cached_input_tokens"], tokens["cache_write_input_tokens"]
+            out.update(
+                input_tokens=tokens["input_tokens"] - cr - cw,
+                output_tokens=tokens["output_tokens"],
+                cache_read_tokens=cr,
+                cache_write_tokens=cw,
+            )
+        return out
     # opencode: JSON lines
     texts, tokens, tools, steps = {}, {"in": 0, "out": 0, "cr": 0, "cw": 0}, 0, 0
     last_msg, cost, errors = None, 0.0, []
@@ -314,12 +373,12 @@ def run_agent(agent_cfg, prompt, cwd, out_dir, timeout_s):
     env.update(extra_env)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "prompt.md").write_text(prompt)
-    stdout_path = out_dir / ("agent.jsonl" if agent_cfg["kind"] == "opencode" else "agent.json")
+    stdout_path = out_dir / ("agent.jsonl" if agent_cfg["kind"] in ("opencode", "codex") else "agent.json")
     start = time.time()
     timed_out = False
     with open(stdout_path, "w") as so, open(out_dir / "stderr.txt", "w") as se:
         proc = subprocess.Popen(
-            cmd, cwd=cwd, stdout=so, stderr=se, env=env, start_new_session=True, text=True
+            cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=so, stderr=se, env=env, start_new_session=True, text=True
         )
         try:
             proc.wait(timeout=timeout_s)
